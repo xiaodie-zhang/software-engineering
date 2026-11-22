@@ -1,0 +1,162 @@
+import type { DatabaseSync } from 'node:sqlite';
+import { EventBus } from '../bus/eventBus.js';
+import { replayCursor, type ReplayRow } from '../db/queries.js';
+import { ALL_EVENT_TYPES, type EventType, type RaceEvent } from '../domain/types.js';
+
+function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve) => {
+    if (signal?.aborted) return resolve();
+    const t = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(t);
+      resolve();
+    };
+    signal?.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
+function rowToEvent(type: EventType, row: ReplayRow, sessionKey: number, meetingKey: number): RaceEvent {
+  const ts = row.ts as number;
+  switch (type) {
+    case 'telemetry':
+      return {
+        type, sessionKey, meetingKey,
+        driverNumber: row.driver_number as number,
+        timestamp: ts,
+        data: { speed: row.speed, throttle: row.throttle, brake: row.brake, rpm: row.rpm, gear: row.gear, drs: row.drs },
+      };
+    case 'location':
+      return {
+        type, sessionKey, meetingKey,
+        driverNumber: row.driver_number as number,
+        timestamp: ts,
+        data: { x: row.x, y: row.y, z: row.z },
+      };
+    case 'lap':
+      return {
+        type, sessionKey, meetingKey,
+        driverNumber: row.driver_number as number,
+        timestamp: ts,
+        data: { lapNumber: row.lap_number, lapDuration: row.lap_duration, sector1: row.sector1, sector2: row.sector2, sector3: row.sector3 },
+      };
+    case 'position':
+      return {
+        type, sessionKey, meetingKey,
+        driverNumber: row.driver_number as number,
+        timestamp: ts,
+        data: { position: row.position },
+      };
+    case 'pit':
+      return {
+        type, sessionKey, meetingKey,
+        driverNumber: row.driver_number as number,
+        timestamp: ts,
+        data: { lapNumber: row.lap_number, duration: row.duration },
+      };
+    case 'weather':
+      return {
+        type, sessionKey, meetingKey,
+        driverNumber: null,
+        timestamp: ts,
+        data: { airTemperature: row.air_temperature, trackTemperature: row.track_temperature, humidity: row.humidity, wind: row.wind, rainfall: row.rainfall },
+      };
+    case 'race_control':
+      return {
+        type, sessionKey, meetingKey,
+        driverNumber: (row.driver_number as number | null) ?? null,
+        timestamp: ts,
+        data: { category: row.category, flag: row.flag, message: row.message, lapNumber: row.lap_number },
+      };
+  }
+}
+
+interface Cursor {
+  type: EventType;
+  iter: Iterator<ReplayRow>;
+  current: ReplayRow | null;
+}
+
+export interface ReplayOptions {
+  speed?: number;
+  eventTypes?: EventType[];
+  maxDelayMs?: number;
+}
+
+/**
+ * 回放引擎：把已入库的历史比赛按原始时间节奏（可加速）重放进事件总线，
+ * 使「正在进行的比赛」这一抽象在无直播时同样成立（G1 的演示路径）。
+ */
+export class ReplayEngine {
+  private controller: AbortController | null = null;
+  private emitted = 0;
+  private sessionKey: number | null = null;
+  private speed = 60;
+
+  constructor(
+    private readonly bus: EventBus,
+    private readonly db: DatabaseSync,
+  ) {}
+
+  get status() {
+    return {
+      running: this.controller !== null,
+      sessionKey: this.sessionKey,
+      speed: this.speed,
+      emitted: this.emitted,
+    };
+  }
+
+  stop(): void {
+    this.controller?.abort();
+  }
+
+  async start(sessionKey: number, meetingKey: number, opts: ReplayOptions = {}): Promise<{ emitted: number }> {
+    this.stop();
+    this.controller = new AbortController();
+    const signal = this.controller.signal;
+    this.sessionKey = sessionKey;
+    this.speed = opts.speed ?? 60;
+    this.emitted = 0;
+    const types = opts.eventTypes && opts.eventTypes.length > 0 ? opts.eventTypes : ALL_EVENT_TYPES;
+    const maxDelayMs = opts.maxDelayMs ?? 5000;
+
+    const cursors: Cursor[] = [];
+    for (const type of types) {
+      const iter = replayCursor(this.db, sessionKey, type);
+      const first = iter.next();
+      cursors.push({ type, iter, current: first.done ? null : first.value });
+    }
+
+    let prevTs: number | null = null;
+    while (!signal.aborted) {
+      let min: Cursor | null = null;
+      for (const c of cursors) {
+        if (c.current && (!min || (c.current.ts as number) < (min.current!.ts as number))) min = c;
+      }
+      if (!min) break;
+      const row = min.current;
+      if (!row) break;
+
+      const event = rowToEvent(min.type, row, sessionKey, meetingKey);
+      if (prevTs !== null) {
+        const delay = Math.max(0, Math.min((event.timestamp - prevTs) / this.speed, maxDelayMs));
+        if (delay > 0) await sleep(delay, signal);
+      }
+      if (signal.aborted) break;
+
+      this.bus.publish(event);
+      this.emitted++;
+      prevTs = event.timestamp;
+
+      const next = min.iter.next();
+      min.current = next.done ? null : next.value;
+    }
+
+    this.controller = null;
+    this.sessionKey = null;
+    return { emitted: this.emitted };
+  }
+}

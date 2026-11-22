@@ -1,0 +1,99 @@
+import type { FastifyInstance } from 'fastify';
+import type { WebSocket } from 'ws';
+import { z } from 'zod';
+import type { AppContext } from './routes.js';
+import { authenticate } from '../auth/auth.js';
+import type { SubscriptionFilter } from '../domain/types.js';
+
+const filterSchema = z.object({
+  eventTypes: z.array(z.enum(['telemetry', 'location', 'lap', 'position', 'pit', 'weather', 'race_control'])).default([]),
+  sessionKey: z.number().int().optional(),
+  meetingKey: z.number().int().optional(),
+  driverNumber: z.number().int().optional(),
+});
+
+type ClientMessage =
+  | { action: 'subscribe'; filter: SubscriptionFilter; subscriptionId?: string }
+  | { action: 'subscribe'; subscriptionId: string; filter?: SubscriptionFilter }
+  | { action: 'unsubscribe'; id: string }
+  | { action: 'clear' };
+
+export function registerWs(app: FastifyInstance, ctx: AppContext): void {
+  app.get('/ws', { websocket: true }, (socket: WebSocket, req) => {
+    const url = new URL(req.url, 'http://localhost');
+    const token = url.searchParams.get('token') ?? url.searchParams.get('apiKey') ?? undefined;
+    const userId = authenticate(ctx.db, { authorization: token ? `Bearer ${token}` : undefined });
+    if (!userId) {
+      socket.send(JSON.stringify({ type: 'error', message: '未认证：请提供 ?token=JWT 或 ?apiKey=KEY' }));
+      socket.close(4001, 'unauthorized');
+      return;
+    }
+
+    ctx.sockets.add(socket);
+    const active = new Map<string, SubscriptionFilter>();
+    let seq = 0;
+    const nextId = () => `s${++seq}`;
+
+    function send(obj: Record<string, unknown>): void {
+      if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(obj));
+    }
+
+    function activate(id: string, filter: SubscriptionFilter): void {
+      ctx.bus.subscribe({
+        id,
+        filter,
+        send: (event) => send({ type: 'event', event }),
+      });
+      active.set(id, filter);
+    }
+
+    socket.on('message', (raw) => {
+      let msg: ClientMessage;
+      try {
+        msg = JSON.parse(String(raw)) as ClientMessage;
+      } catch {
+        return send({ type: 'error', message: '无效 JSON' });
+      }
+
+      switch (msg.action) {
+        case 'subscribe': {
+          if (msg.filter) {
+            const f = filterSchema.safeParse(msg.filter);
+            if (!f.success) return send({ type: 'error', message: '订阅规则不合法' });
+            const id = nextId();
+            activate(id, f.data as SubscriptionFilter);
+            return send({ type: 'subscribed', id, filter: f.data });
+          }
+          if (msg.subscriptionId) {
+            const row = ctx.db.prepare('SELECT filter_json FROM subscriptions WHERE id = ? AND owner_id = ?').get(msg.subscriptionId, userId) as
+              | { filter_json: string }
+              | undefined;
+            if (!row) return send({ type: 'error', message: '订阅不存在' });
+            const id = nextId();
+            activate(id, JSON.parse(row.filter_json) as SubscriptionFilter);
+            return send({ type: 'subscribed', id, subscriptionId: msg.subscriptionId, filter: JSON.parse(row.filter_json) });
+          }
+          return send({ type: 'error', message: 'subscribe 需要 filter 或 subscriptionId' });
+        }
+        case 'unsubscribe': {
+          ctx.bus.unsubscribe(msg.id);
+          active.delete(msg.id);
+          return send({ type: 'unsubscribed', id: msg.id });
+        }
+        case 'clear': {
+          for (const id of active.keys()) ctx.bus.unsubscribe(id);
+          active.clear();
+          return send({ type: 'cleared' });
+        }
+        default:
+          return send({ type: 'error', message: '未知 action' });
+      }
+    });
+
+    socket.on('close', () => {
+      ctx.sockets.delete(socket);
+      for (const id of active.keys()) ctx.bus.unsubscribe(id);
+      active.clear();
+    });
+  });
+}

@@ -11,7 +11,7 @@ export const config = {
   cacheDir: process.env.F1_CACHE_DIR ?? path.join(serverRoot, 'data', 'cache'),
   /** 演示用开发密钥；生产应从环境变量注入 */
   jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-change-me-in-production',
-  jwtExpiresIn: '7d',
+  jwtExpiresIn: '7d' as const,
   openf1Base: process.env.OPENF1_BASE ?? 'https://api.openf1.org/v1',
   openf1UserAgent: 'f1-platform-demo/0.1',
   /** OpenF1 免费层限速：最小请求间隔 400ms（≈2.5 req/s，稳在 3 req/s 以内）+ 30 req/min */

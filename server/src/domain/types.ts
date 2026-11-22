@@ -10,6 +10,16 @@ export type EventType =
   | 'weather' // 天气
   | 'race_control'; // 红旗/安全车/赛事控制事件
 
+export const ALL_EVENT_TYPES: EventType[] = [
+  'telemetry',
+  'location',
+  'lap',
+  'position',
+  'pit',
+  'weather',
+  'race_control',
+];
+
 export interface RaceEvent {
   type: EventType;
   sessionKey: number;
