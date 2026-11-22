@@ -1,1 +1,60 @@
-# software-engineering
+# F1 实时数据平台
+
+基于 [OpenF1](https://openf1.org) 的 F1 赛车实时数据平台原型，实现 **采集 → 持久化 → 订阅 → 实时分发 → 历史查询/回放** 的完整链路，同时服务两类异构消费者：赛车爱好者（GUI）与第三方开发者（API）。
+
+## 核心能力
+
+- **数据采集**：从 OpenF1 拉取遥测（Speed/Throttle/Brake/Gear/RPM）、赛道位置、圈速与分段、排名、进站、天气、赛事控制事件（红旗/安全车），归一化后全部持久化。
+- **按需订阅**：GUI 用户与 API 开发者各自创建订阅规则（按数据类型 / 比赛 / 车手），服务端按订阅过滤，只推送命中的数据子集（R7 的核心）。
+- **实时分发**：WebSocket + 进程内 pub/sub 总线，回放引擎把历史比赛按时间节奏重放成"正在进行的比赛"。
+- **历史查询与回放**：圈速对比、单圈遥测分析、天气时间线、赛事事件。
+- **开发者 API**：REST + WebSocket，API Key 鉴权（SHA-256 哈希存储）。
+
+## 目录结构
+
+```
+server/   Node.js + TypeScript（Fastify）后端
+web/      React + Vite + Recharts 前端
+docs/     architecture.md（架构文档）、demo-script.md（答辩演示脚本）
+```
+
+## 快速开始
+
+要求 Node.js ≥ 22（使用内置 `node:sqlite`，无需外部数据库）。
+
+```bash
+# 1. 安装依赖（根目录，npm workspaces）
+npm install
+
+# 2. 回填一场真实比赛（OpenF1 历史数据，免费，无需 API Key）
+npm run seed -- --year 2024 --country Monaco --type Race --drivers 6
+#    参数：--session <key> 指定 session；--drivers all 拉取全部车手遥测（数据量大）
+
+# 3. 启动后端（默认 :4000）
+npm run dev:server
+
+# 4. 另开终端启动前端（默认 :5173，已代理 /api 与 /ws 到后端）
+npm run dev:web
+```
+
+打开 http://localhost:5173 ，注册账号登录后即可使用。
+
+## 常用命令
+
+| 命令 | 说明 |
+|---|---|
+| `npm test` | 后端单元测试（Vitest） |
+| `npm run seed -- ...` | 从 OpenF1 回填数据 |
+| `npm run replay` | 命令行回放（可选，演示用） |
+| `npm run dev:server` / `dev:web` | 启动后端 / 前端 |
+
+> 回填数据缓存在 `server/data/cache/`，重复回填同一 session 会命中缓存，不会重复请求 OpenF1。
+
+## 技术栈
+
+- **后端**：Node.js + TypeScript + Fastify + WebSocket + `node:sqlite`（内置，零外部数据库依赖）
+- **前端**：React + Vite + Recharts
+- **认证**：JWT（GUI）+ API Key（第三方，SHA-256 哈希）
+- **实时**：WebSocket + 进程内 pub/sub 总线（可换 Redis/NATS，见架构文档）
+
+详细设计见 [docs/architecture.md](docs/architecture.md)，答辩演示步骤见 [docs/demo-script.md](docs/demo-script.md)。
