@@ -50,14 +50,7 @@ export function registerWs(app: FastifyInstance, ctx: AppContext): void {
       active.set(id, filter);
     }
 
-    socket.on('message', (raw) => {
-      let msg: ClientMessage;
-      try {
-        msg = JSON.parse(String(raw)) as ClientMessage;
-      } catch {
-        return send({ type: 'error', message: '无效 JSON' });
-      }
-
+    function dispatch(msg: ClientMessage): void {
       switch (msg.action) {
         case 'subscribe': {
           if (msg.filter) {
@@ -90,6 +83,24 @@ export function registerWs(app: FastifyInstance, ctx: AppContext): void {
         }
         default:
           return send({ type: 'error', message: '未知 action' });
+      }
+    }
+
+    socket.on('message', (raw) => {
+      // 防御：非对象帧（如 "null"）或任意异常都不得使进程崩溃
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(String(raw));
+      } catch {
+        return send({ type: 'error', message: '无效 JSON' });
+      }
+      if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+        return send({ type: 'error', message: '消息必须是 JSON 对象' });
+      }
+      try {
+        dispatch(parsed as ClientMessage);
+      } catch (err) {
+        send({ type: 'error', message: '处理失败：' + (err instanceof Error ? err.message : String(err)) });
       }
     });
 

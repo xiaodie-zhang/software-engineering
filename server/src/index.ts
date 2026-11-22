@@ -13,6 +13,10 @@ const app = Fastify({ logger: true });
 await app.register(cors, { origin: true });
 await app.register(websocket);
 
+if (!process.env.JWT_SECRET) {
+  app.log.warn('JWT_SECRET 未设置，正在使用开发默认密钥——仅用于本地演示，部署前必须注入环境变量。');
+}
+
 const bus = new EventBus();
 const replay = new ReplayEngine(bus, db);
 const sockets = new Set<WebSocket>();

@@ -96,6 +96,7 @@ export class ReplayEngine {
   private emitted = 0;
   private sessionKey: number | null = null;
   private speed = 60;
+  private runId = 0;
 
   constructor(
     private readonly bus: EventBus,
@@ -115,8 +116,10 @@ export class ReplayEngine {
     this.controller?.abort();
   }
 
-  async start(sessionKey: number, meetingKey: number, opts: ReplayOptions = {}): Promise<{ emitted: number }> {
+  async start(sessionKey: number, meetingKey: number, opts: ReplayOptions = {}): Promise<{ emitted: number; aborted: boolean }> {
     this.stop();
+    // 每次启动分配一个运行代次，避免旧运行的收尾覆盖新运行的 controller/状态
+    const myRun = ++this.runId;
     this.controller = new AbortController();
     const signal = this.controller.signal;
     this.sessionKey = sessionKey;
@@ -134,6 +137,7 @@ export class ReplayEngine {
     }
 
     let prevTs: number | null = null;
+    let emitted = 0;
     while (!signal.aborted) {
       let min: Cursor | null = null;
       for (const c of cursors) {
@@ -155,15 +159,19 @@ export class ReplayEngine {
       if (signal.aborted) break;
 
       this.bus.publish(event);
-      this.emitted++;
+      emitted++;
+      if (myRun === this.runId) this.emitted = emitted;
       prevTs = event.timestamp;
 
       const next = min.iter.next();
       min.current = next.done ? null : next.value;
     }
 
-    this.controller = null;
-    this.sessionKey = null;
-    return { emitted: this.emitted };
+    const aborted = signal.aborted;
+    if (myRun === this.runId) {
+      this.controller = null;
+      this.sessionKey = null;
+    }
+    return { emitted, aborted };
   }
 }

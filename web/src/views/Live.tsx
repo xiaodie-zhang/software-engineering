@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -359,6 +360,7 @@ export function Live() {
                 <XAxis dataKey="i" tick={false} axisLine={false} tickLine={false} />
                 <YAxis domain={[0, 100]} tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip content={<ChartTooltip />} />
+                <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Line type="monotone" dataKey="throttle" name="Throttle" stroke={THROTTLE_COLOR} dot={false} isAnimationActive={false} strokeWidth={1.5} />
                 <Line type="monotone" dataKey="brake" name="Brake" stroke={BRAKE_COLOR} dot={false} isAnimationActive={false} strokeWidth={1.5} />
               </LineChart>

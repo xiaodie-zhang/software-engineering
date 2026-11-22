@@ -234,7 +234,11 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
         speed: body.data.speed,
         eventTypes: body.data.eventTypes as EventType[] | undefined,
       })
-      .then((r) => broadcast({ type: 'replay', status: 'finished', sessionKey: body.data.sessionKey, emitted: r.emitted }))
+      .then((r) => {
+        if (!r.aborted) {
+          broadcast({ type: 'replay', status: 'finished', sessionKey: body.data.sessionKey, emitted: r.emitted });
+        }
+      })
       .catch((err) => broadcast({ type: 'replay', status: 'error', message: String(err) }));
     return { started: true, sessionKey: body.data.sessionKey, speed: body.data.speed ?? 60 };
   });
