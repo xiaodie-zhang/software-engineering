@@ -1,0 +1,20 @@
+{
+  "name": "f1-data-platform",
+  "version": "0.1.0",
+  "private": true,
+  "description": "F1 实时数据平台 —— 基于 OpenF1 的毕设原型",
+  "workspaces": [
+    "server",
+    "web"
+  ],
+  "scripts": {
+    "dev:server": "npm run dev -w server",
+    "dev:web": "npm run dev -w web",
+    "test": "npm run test -w server",
+    "seed": "npm run seed -w server",
+    "replay": "npm run replay -w server"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}
