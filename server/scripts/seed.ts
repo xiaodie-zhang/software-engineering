@@ -112,6 +112,9 @@ async function seedSession(
 ) {
   console.log(`\n=== session ${s.session_key} (${s.country_name} ${s.session_name}) ===`);
 
+  // 幂等：先清空该 session 的旧事件数据，再重新写入（避免重复）
+  persister.clearSession(s.session_key);
+
   // 元数据
   const meetings = await client.get<MeetingMeta>('meetings', { meeting_key: s.meeting_key });
   for (const m of meetings) persister.upsertMeeting(m);

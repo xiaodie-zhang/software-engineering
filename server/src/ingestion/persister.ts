@@ -72,6 +72,21 @@ export class Persister {
       .run(d.driver_number, d.meeting_key, d.full_name ?? null, d.name_acronym ?? null, d.team_name ?? null, d.team_colour ?? null);
   }
 
+  /** 清空某 session 的全部事件数据（元数据 meetings/sessions/drivers 保留，由 upsert 幂等维护）。 */
+  clearSession(sessionKey: number): void {
+    const tables = ['car_data', 'location', 'laps', 'position', 'pit', 'weather', 'race_control'];
+    this.db.exec('BEGIN');
+    try {
+      for (const t of tables) {
+        this.db.prepare(`DELETE FROM ${t} WHERE session_key = ?`).run(sessionKey);
+      }
+      this.db.exec('COMMIT');
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
   /** 批量写入归一化事件，按类型路由到对应表。 */
   insertEvents(events: RaceEvent[]): number {
     if (events.length === 0) return 0;
