@@ -58,6 +58,6 @@ npm run dev:web        # :5173
 ## 附：命令行验证订阅隔离（可选加分项）
 
 ```bash
-node /tmp/test_ws.mjs   # 两个 WS 客户端订不同子集，断言流不相交
-npm test                # 27 个单元测试
+npm run verify:isolation   # 两个 WS 客户端订不同子集，断言流不相交
+npm test                   # 27 个单元测试
 ```

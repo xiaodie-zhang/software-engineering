@@ -12,7 +12,8 @@
     "dev:web": "npm run dev -w web",
     "test": "npm run test -w server",
     "seed": "npm run seed -w server",
-    "replay": "npm run replay -w server"
+    "replay": "npm run replay -w server",
+    "verify:isolation": "npm run verify:isolation -w server"
   },
   "allowScripts": {
     "esbuild@0.28.2": true

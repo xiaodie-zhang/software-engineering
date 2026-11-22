@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed": "tsx scripts/seed.ts",
-    "replay": "tsx scripts/replay.ts"
+    "replay": "tsx scripts/replay.ts",
+    "verify:isolation": "node scripts/verify-isolation.mjs"
   },
   "dependencies": {
     "@fastify/cors": "^11.4.3",
