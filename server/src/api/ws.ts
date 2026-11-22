@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import type { WebSocket } from 'ws';
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import type { AppContext } from './routes.js';
 import { authenticate } from '../auth/auth.js';
@@ -31,8 +32,10 @@ export function registerWs(app: FastifyInstance, ctx: AppContext): void {
 
     ctx.sockets.add(socket);
     const active = new Map<string, SubscriptionFilter>();
+    // 每个连接的订阅 ID 带上全局唯一的连接前缀，避免跨连接在 EventBus 里按 id 冲突覆盖
+    const connId = crypto.randomUUID();
     let seq = 0;
-    const nextId = () => `s${++seq}`;
+    const nextId = () => `${connId}:${++seq}`;
 
     function send(obj: Record<string, unknown>): void {
       if (socket.readyState === socket.OPEN) socket.send(JSON.stringify(obj));

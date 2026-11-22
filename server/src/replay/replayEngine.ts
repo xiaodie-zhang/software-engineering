@@ -83,6 +83,8 @@ export interface ReplayOptions {
   speed?: number;
   eventTypes?: EventType[];
   maxDelayMs?: number;
+  /** 比赛时间超过该间隔（毫秒）的空隙直接跳过，不按倍速等待（演示时跳过赛前空闲期） */
+  skipGapMs?: number;
 }
 
 /**
@@ -122,6 +124,7 @@ export class ReplayEngine {
     this.emitted = 0;
     const types = opts.eventTypes && opts.eventTypes.length > 0 ? opts.eventTypes : ALL_EVENT_TYPES;
     const maxDelayMs = opts.maxDelayMs ?? 5000;
+    const skipGapMs = opts.skipGapMs ?? 30_000;
 
     const cursors: Cursor[] = [];
     for (const type of types) {
@@ -142,8 +145,12 @@ export class ReplayEngine {
 
       const event = rowToEvent(min.type, row, sessionKey, meetingKey);
       if (prevTs !== null) {
-        const delay = Math.max(0, Math.min((event.timestamp - prevTs) / this.speed, maxDelayMs));
-        if (delay > 0) await sleep(delay, signal);
+        const raceGap = event.timestamp - prevTs;
+        // 空隙超过阈值则跳过（赛前/红旗等空闲期），否则按倍速等待
+        if (raceGap >= 0 && raceGap < skipGapMs) {
+          const delay = Math.min(raceGap / this.speed, maxDelayMs);
+          if (delay > 0) await sleep(delay, signal);
+        }
       }
       if (signal.aborted) break;
 
