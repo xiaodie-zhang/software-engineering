@@ -10,6 +10,9 @@
   "scripts": {
     "dev:server": "npm run dev -w server",
     "dev:web": "npm run dev -w web",
+    "build": "npm run build -w web",
+    "start": "npm run start -w server",
+    "deploy": "npm run build && npm run start",
     "test": "npm run test -w server",
     "seed": "npm run seed -w server",
     "replay": "npm run replay -w server",

@@ -22,22 +22,25 @@ docs/     architecture.md（架构文档）、demo-script.md（答辩演示脚�
 
 要求 Node.js ≥ 22（使用内置 `node:sqlite`，无需外部数据库）。
 
+### 方式一：单进程部署（推荐，答辩/演示用）
+
 ```bash
-# 1. 安装依赖（根目录，npm workspaces）
 npm install
-
-# 2. 回填一场真实比赛（OpenF1 历史数据，免费，无需 API Key）
-npm run seed -- --year 2024 --country Monaco --type Race --drivers 6
-#    参数：--session <key> 指定 session；--drivers all 拉取全部车手遥测（数据量大）
-
-# 3. 启动后端（默认 :4000）
-npm run dev:server
-
-# 4. 另开终端启动前端（默认 :5173，已代理 /api 与 /ws 到后端）
-npm run dev:web
+npm run seed -- --year 2024 --country Monaco --type Race --drivers 6   # 回填数据（已回填可跳过）
+npm run deploy        # = build 前端 + 启动后端，后端同时托管页面与 API
 ```
 
-打开 http://localhost:5173 ，注册账号登录后即可使用。
+打开 **http://localhost:4000** 即可（注册账号登录）。一个进程、一个地址，前端页面与 `/api`、`/ws` 都由后端提供。
+
+### 方式二：前后端分离开发（热更新）
+
+```bash
+npm install
+npm run dev:server     # 后端 :4000
+npm run dev:web        # 前端 :5173（已代理 /api 与 /ws 到后端）
+```
+
+打开 http://localhost:5173 。
 
 ## 常用命令
 

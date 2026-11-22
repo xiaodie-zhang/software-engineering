@@ -9,6 +9,8 @@ export const config = {
   /** 演示用 SQLite；生产路径为 Postgres/TimescaleDB，见 docs/architecture.md */
   dbPath: process.env.F1_DB_PATH ?? path.join(serverRoot, 'data', 'f1.db'),
   cacheDir: process.env.F1_CACHE_DIR ?? path.join(serverRoot, 'data', 'cache'),
+  /** 前端构建产物目录（单进程部署时由后端直接托管） */
+  webDist: path.join(serverRoot, '..', 'web', 'dist'),
   /** 演示用开发密钥；生产应从环境变量注入 */
   jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-change-me-in-production',
   jwtExpiresIn: '7d' as const,
