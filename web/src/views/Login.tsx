@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import { api } from '../api';
+import { ROLE_LABEL, type Role } from '../types';
 
-export function Login(props: { onLogin: (token: string, user: { id: string; username: string }) => void }) {
+export function Login(props: {
+  onLogin: (token: string, user: { id: string; username: string; display_name: string | null; email: string | null; role: Role }) => void;
+}) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [role, setRole] = useState<Role>('fan');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -13,9 +17,10 @@ export function Login(props: { onLogin: (token: string, user: { id: string; user
     setBusy(true);
     setError('');
     try {
-      const r = await api<{ token: string; user: { id: string; username: string } }>(
+      const body = mode === 'register' ? { username, password, role } : { username, password };
+      const r = await api<{ token: string; user: { id: string; username: string; display_name: string | null; email: string | null; role: Role } }>(
         `/auth/${mode}`,
-        { method: 'POST', body: JSON.stringify({ username, password }) },
+        { method: 'POST', body: JSON.stringify(body) },
       );
       props.onLogin(r.token, r.user);
     } catch (err) {
@@ -38,6 +43,19 @@ export function Login(props: { onLogin: (token: string, user: { id: string; user
           <label>密码</label>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
+        {mode === 'register' && (
+          <div className="field">
+            <label>账号类型</label>
+            <div className="chip-row">
+              {(['fan', 'developer'] as Role[]).map((r) => (
+                <button type="button" key={r} className={`chip ${role === r ? 'on' : ''}`} onClick={() => setRole(r)}>
+                  {ROLE_LABEL[r]}
+                </button>
+              ))}
+            </div>
+            <span className="hint">{role === 'developer' ? '开发者可生成 API Key，通过 API / WebSocket 访问数据。' : '普通用户通过 GUI 使用平台。'}</span>
+          </div>
+        )}
         {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
         <button className="btn primary" style={{ width: '100%', justifyContent: 'center' }} disabled={busy}>
           {mode === 'login' ? '登录' : '注册'}

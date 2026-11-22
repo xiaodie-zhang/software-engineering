@@ -1,21 +1,33 @@
 import type { ReactNode } from 'react';
+import { ROLE_LABEL, type Role } from '../types';
 
-export type View = 'live' | 'subscriptions' | 'history' | 'developers';
+export type View = 'live' | 'subscriptions' | 'history' | 'developers' | 'profile';
 
-const NAV: { key: View; icon: string; label: string }[] = [
+interface NavItem {
+  key: View;
+  icon: string;
+  label: string;
+  developerOnly?: boolean;
+}
+
+const NAV: NavItem[] = [
   { key: 'live', icon: '●', label: '实时看板' },
   { key: 'subscriptions', icon: '◉', label: '订阅管理' },
   { key: 'history', icon: '▤', label: '历史查询' },
-  { key: 'developers', icon: '{}', label: '开发者' },
+  { key: 'developers', icon: '{}', label: '开发者', developerOnly: true },
+  { key: 'profile', icon: '◍', label: '个人中心' },
 ];
 
 export function Layout(props: {
-  user: { username: string } | null;
+  user: { username: string; role: Role } | null;
   view: View;
   onNav: (v: View) => void;
   onLogout: () => void;
   children: ReactNode;
 }) {
+  const role = props.user?.role ?? 'fan';
+  const items = NAV.filter((n) => !n.developerOnly || role === 'developer');
+
   return (
     <div className="shell">
       <div className="topbar">
@@ -27,6 +39,7 @@ export function Layout(props: {
           实时数据平台
         </span>
         <div className="status">
+          <span className={`badge ${role === 'developer' ? 'purple' : 'cyan'}`}>{ROLE_LABEL[role]}</span>
           <span className="user">{props.user?.username}</span>
           <button className="logout" onClick={props.onLogout}>
             退出
@@ -35,7 +48,7 @@ export function Layout(props: {
       </div>
       <nav className="rail">
         <div className="rail-label">导航</div>
-        {NAV.map((n) => (
+        {items.map((n) => (
           <button
             key={n.key}
             className={`nav ${props.view === n.key ? 'active' : ''}`}

@@ -1,3 +1,10 @@
+export type Role = 'fan' | 'developer';
+
+export const ROLE_LABEL: Record<Role, string> = {
+  fan: '普通用户',
+  developer: '开发者',
+};
+
 export type EventType =
   | 'telemetry'
   | 'location'

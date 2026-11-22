@@ -25,13 +25,31 @@ const filterSchema = z.object({
   meetingKey: z.number().int().optional(),
   driverNumber: z.number().int().optional(),
 });
-const registerSchema = z.object({ username: z.string().min(1).max(64), password: z.string().min(4) });
+const registerSchema = z.object({
+  username: z.string().min(1).max(64),
+  password: z.string().min(4),
+  role: z.enum(['fan', 'developer']).default('fan'),
+});
 const loginSchema = z.object({ username: z.string().min(1), password: z.string().min(1) });
+const profileSchema = z.object({
+  display_name: z.string().max(64).nullable().optional(),
+  email: z.string().max(128).nullable().optional(),
+});
+const passwordSchema = z.object({ old_password: z.string().min(1), new_password: z.string().min(4) });
 const keySchema = z.object({ label: z.string().optional() });
 const subSchema = z.object({ label: z.string().optional(), filter: filterSchema });
 
 function uid(): string {
   return crypto.randomUUID();
+}
+
+interface UserRow {
+  id: string;
+  username: string;
+  display_name: string | null;
+  email: string | null;
+  role: string;
+  created_at: number;
 }
 
 export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
@@ -42,17 +60,27 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
     return authenticate(db, req.headers);
   }
 
+  function getUser(userId: string): UserRow | undefined {
+    return db.prepare('SELECT id, username, display_name, email, role, created_at FROM users WHERE id = ?').get(userId) as UserRow | undefined;
+  }
+  function publicUser(u: UserRow) {
+    return { id: u.id, username: u.username, display_name: u.display_name, email: u.email, role: u.role, created_at: u.created_at };
+  }
+  function isDeveloper(userId: string): boolean {
+    return getUser(userId)?.role === 'developer';
+  }
+
   // ---- 账户 ----
   app.post('/api/auth/register', async (req, reply) => {
     const body = registerSchema.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: '用户名或密码不符合要求' });
-    const { username, password } = body.data;
+    const { username, password, role } = body.data;
     const exists = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
     if (exists) return reply.code(409).send({ error: '用户名已存在' });
     const id = uid();
     const hash = await hashPassword(password);
-    db.prepare('INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)').run(id, username, hash, Date.now());
-    return { token: signToken(id), user: { id, username } };
+    db.prepare('INSERT INTO users (id, username, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)').run(id, username, hash, role, Date.now());
+    return { token: signToken(id), user: { id, username, display_name: null, email: null, role } };
   });
 
   app.post('/api/auth/login', async (req, reply) => {
@@ -64,20 +92,69 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
     if (!row || !(await verifyPassword(body.data.password, row.password_hash))) {
       return reply.code(401).send({ error: '用户名或密码错误' });
     }
-    return { token: signToken(row.id), user: { id: row.id, username: row.username } };
+    const u = getUser(row.id);
+    return { token: signToken(row.id), user: u ? publicUser(u) : { id: row.id, username: row.username, display_name: null, email: null, role: 'fan' } };
   });
 
   app.get('/api/auth/me', (req, reply) => {
     const userId = auth(req);
     if (!userId) return reply.code(401).send({ error: '未认证' });
-    const row = db.prepare('SELECT id, username FROM users WHERE id = ?').get(userId) as { id: string; username: string } | undefined;
-    return { user: row };
+    const u = getUser(userId);
+    if (!u) return reply.code(401).send({ error: '用户不存在' });
+    return { user: publicUser(u) };
   });
 
-  // ---- API Key（第三方开发者凭证） ----
+  // 更新个人信息（昵称 / 邮箱）
+  app.put('/api/auth/me', (req, reply) => {
+    const userId = auth(req);
+    if (!userId) return reply.code(401).send({ error: '未认证' });
+    const body = profileSchema.safeParse(req.body ?? {});
+    if (!body.success) return reply.code(400).send({ error: '资料不合法' });
+    const u = getUser(userId);
+    if (!u) return reply.code(401).send({ error: '用户不存在' });
+    const display_name = body.data.display_name !== undefined ? body.data.display_name : u.display_name;
+    const email = body.data.email !== undefined ? body.data.email : u.email;
+    db.prepare('UPDATE users SET display_name = ?, email = ? WHERE id = ?').run(display_name, email, userId);
+    return { user: publicUser(getUser(userId)!) };
+  });
+
+  // 修改密码
+  app.put('/api/auth/me/password', async (req, reply) => {
+    const userId = auth(req);
+    if (!userId) return reply.code(401).send({ error: '未认证' });
+    const body = passwordSchema.safeParse(req.body ?? {});
+    if (!body.success) return reply.code(400).send({ error: '参数不合法' });
+    const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId) as { password_hash: string } | undefined;
+    if (!row || !(await verifyPassword(body.data.old_password, row.password_hash))) {
+      return reply.code(400).send({ error: '原密码错误' });
+    }
+    const hash = await hashPassword(body.data.new_password);
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
+    return { ok: true };
+  });
+
+  // 注销账号（级联删除订阅与 API Key）
+  app.delete('/api/auth/me', (req, reply) => {
+    const userId = auth(req);
+    if (!userId) return reply.code(401).send({ error: '未认证' });
+    db.exec('BEGIN');
+    try {
+      db.prepare('DELETE FROM subscriptions WHERE owner_id = ?').run(userId);
+      db.prepare('DELETE FROM api_keys WHERE user_id = ?').run(userId);
+      db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+      db.exec('COMMIT');
+    } catch (err) {
+      db.exec('ROLLBACK');
+      throw err;
+    }
+    return { deleted: true };
+  });
+
+  // ---- API Key（仅开发者可管理） ----
   app.get('/api/keys', (req, reply) => {
     const userId = auth(req);
     if (!userId) return reply.code(401).send({ error: '未认证' });
+    if (!isDeveloper(userId)) return reply.code(403).send({ error: '仅开发者可管理 API Key' });
     const rows = db.prepare('SELECT id, label, created_at FROM api_keys WHERE user_id = ? ORDER BY created_at DESC').all(userId);
     return { keys: rows };
   });
@@ -85,6 +162,7 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.post('/api/keys', (req, reply) => {
     const userId = auth(req);
     if (!userId) return reply.code(401).send({ error: '未认证' });
+    if (!isDeveloper(userId)) return reply.code(403).send({ error: '仅开发者可管理 API Key' });
     const body = keySchema.safeParse(req.body ?? {});
     const id = uid();
     const key = generateApiKey();
@@ -97,6 +175,7 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.delete('/api/keys/:id', (req, reply) => {
     const userId = auth(req);
     if (!userId) return reply.code(401).send({ error: '未认证' });
+    if (!isDeveloper(userId)) return reply.code(403).send({ error: '仅开发者可管理 API Key' });
     const { id } = req.params as { id: string };
     db.prepare('DELETE FROM api_keys WHERE id = ? AND user_id = ?').run(id, userId);
     return { deleted: true };

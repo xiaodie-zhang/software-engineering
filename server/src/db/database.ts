@@ -117,11 +117,14 @@ CREATE TABLE IF NOT EXISTS race_control (
 );
 CREATE INDEX IF NOT EXISTS idx_race_control_s_t ON race_control(session_key, ts);
 
--- GUI 用户
+-- GUI 用户（role: fan=普通用户/赛车爱好者, developer=第三方开发者）
 CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY,
   username TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
+  display_name TEXT,
+  email TEXT,
+  role TEXT NOT NULL DEFAULT 'fan',
   created_at INTEGER NOT NULL
 );
 
@@ -146,6 +149,14 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 CREATE INDEX IF NOT EXISTS idx_subscriptions_owner ON subscriptions(owner_type, owner_id);
 `;
 
+/** 轻量迁移：为已存在的 users 表补齐新增列（幂等）。 */
+function migrate(db: DatabaseSync): void {
+  const cols = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((r) => r.name);
+  if (!cols.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'fan'");
+  if (!cols.includes('display_name')) db.exec('ALTER TABLE users ADD COLUMN display_name TEXT');
+  if (!cols.includes('email')) db.exec('ALTER TABLE users ADD COLUMN email TEXT');
+}
+
 export function openDatabase(dbPath: string): DatabaseSync {
   if (dbPath !== ':memory:') {
     fs.mkdirSync(path.dirname(dbPath), { recursive: true });
@@ -154,6 +165,7 @@ export function openDatabase(dbPath: string): DatabaseSync {
   db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA synchronous = NORMAL;');
   db.exec(SCHEMA);
+  migrate(db);
   return db;
 }
 
