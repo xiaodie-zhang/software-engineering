@@ -1,16 +1,8 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { describeFilter } from '../liveSubscriptions';
 import type { Driver, EventType, Session, Subscription } from '../types';
 import { ALL_EVENT_TYPES, EVENT_TYPE_LABEL } from '../types';
-
-function describeFilter(s: Subscription): string {
-  const f = s.filter;
-  const types = f.eventTypes.length > 0 ? f.eventTypes.map((t) => EVENT_TYPE_LABEL[t]).join('、') : '全部类型';
-  const parts = [types];
-  if (f.driverNumber != null) parts.push(`车手 #${f.driverNumber}`);
-  if (f.sessionKey != null) parts.push(`session ${f.sessionKey}`);
-  return parts.join(' · ');
-}
 
 export function Subscriptions() {
   const [subs, setSubs] = useState<Subscription[]>([]);
@@ -156,7 +148,7 @@ export function Subscriptions() {
                   {subs.map((s) => (
                     <tr key={s.id}>
                       <td>{s.label || <span className="muted">未命名</span>}</td>
-                      <td className="muted">{describeFilter(s)}</td>
+                      <td className="muted">{describeFilter(s.filter)}</td>
                       <td>
                         <button className="btn sm ghost" onClick={() => startEdit(s)}>编辑</button>
                         <button className="btn sm danger" onClick={() => remove(s.id)}>删除</button>
