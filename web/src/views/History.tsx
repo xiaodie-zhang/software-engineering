@@ -10,6 +10,8 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../api';
+import { LapTrackMap } from '../components/LapTrackMap';
+import type { TrackPoint } from '../trackMap';
 import type { Driver, Lap, Session } from '../types';
 import { seriesColor } from '../viz';
 
@@ -43,6 +45,7 @@ export function History() {
   const [telemetry, setTelemetry] = useState<{ i: number; speed: number }[]>([]);
   const [lapDriver, setLapDriver] = useState<number | null>(null);
   const [lapNumber, setLapNumber] = useState(1);
+  const [track, setTrack] = useState<TrackPoint[]>([]);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -99,6 +102,15 @@ export function History() {
     api<{ telemetry: { speed: number }[] }>(`/sessions/${sessionKey}/telemetry?driver_number=${lapDriver}&lap_number=${lapNumber}`)
       .then((r) => setTelemetry(r.telemetry.map((t, i) => ({ i, speed: t.speed }))))
       .catch(() => {});
+  }, [sessionKey, lapDriver, lapNumber]);
+
+  useEffect(() => {
+    if (!sessionKey || !lapDriver) return;
+    api<{ location: { x: number; y: number }[] }>(
+      `/sessions/${sessionKey}/location?driver_number=${lapDriver}&lap_number=${lapNumber}`,
+    )
+      .then((r) => setTrack(r.location.map((p) => ({ x: p.x, y: p.y }))))
+      .catch(() => setTrack([]));
   }, [sessionKey, lapDriver, lapNumber]);
 
   const driverName = (dn: number) => drivers.find((d) => d.driver_number === dn)?.name_acronym ?? `#${dn}`;
@@ -194,6 +206,13 @@ export function History() {
             </div>
           </div>
         </div>
+      </div>
+
+      <div style={{ marginBottom: 16 }}>
+        <LapTrackMap
+          points={track}
+          title={`单圈赛道图${lapDriver != null ? ` · ${driverName(lapDriver)}` : ''} 第 ${lapNumber} 圈`}
+        />
       </div>
 
       <div className="panel">
