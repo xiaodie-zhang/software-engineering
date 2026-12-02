@@ -10,12 +10,13 @@ import {
   YAxis,
 } from 'recharts';
 import { api, auth } from '../api';
+import { deriveDisplayDriver, describeFilter, isFilterCompatible } from '../liveSubscriptions';
 import { LiveClient } from '../ws';
-import type { Driver, EventType, RaceEvent, Session } from '../types';
-import { ALL_EVENT_TYPES, EVENT_TYPE_LABEL } from '../types';
+import type { RaceEvent, Session, Subscription, SubscriptionFilter } from '../types';
 
 interface TPoint {
   i: number;
+  driverNumber: number | null;
   speed: number;
   throttle: number;
   brake: number;
@@ -24,10 +25,10 @@ interface TPoint {
 }
 
 interface ActiveSub {
-  id: string;
-  eventTypes: EventType[];
-  sessionKey?: number;
-  driverNumber?: number;
+  wsId: string;
+  subscriptionId: string;
+  label?: string | null;
+  filter: SubscriptionFilter;
 }
 
 interface FeedItem {
@@ -63,11 +64,10 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
 
 export function Live() {
   const [sessions, setSessions] = useState<Session[]>([]);
-  const [drivers, setDrivers] = useState<Driver[]>([]);
   const [selectedSession, setSelectedSession] = useState<number | null>(null);
-  const [selectedDriver, setSelectedDriver] = useState<number | null>(null);
   const [speed, setSpeed] = useState(60);
-  const [wsState, setWsState] = useState<'connecting' | 'open' | 'closed'>('connecting');
+  const [subs, setSubs] = useState<Subscription[]>([]);
+  const [pendingIds, setPendingIds] = useState<string[]>([]);
   const [activeSubs, setActiveSubs] = useState<ActiveSub[]>([]);
   const [replay, setReplay] = useState<{ running: boolean; emitted: number }>({ running: false, emitted: 0 });
   const [weather, setWeather] = useState<Record<string, number | string | null> | null>(null);
@@ -75,16 +75,17 @@ export function Live() {
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [error, setError] = useState('');
 
-  // 订阅面板选择
-  const [subTypes, setSubTypes] = useState<EventType[]>(['telemetry']);
-  const [subDriver, setSubDriver] = useState<number | null>(null);
-
   const bufRef = useRef<TPoint[]>([]);
   const seqRef = useRef(0);
   const feedIdRef = useRef(0);
   const clientRef = useRef<LiveClient | null>(null);
-  const autoSubKeyRef = useRef('');
+  const subsRef = useRef<Subscription[]>([]);
+  const activeSubsRef = useRef<ActiveSub[]>([]);
+  const pendingRef = useRef<Set<string>>(new Set());
   const [, setTick] = useState(0);
+
+  useEffect(() => { subsRef.current = subs; }, [subs]);
+  useEffect(() => { activeSubsRef.current = activeSubs; }, [activeSubs]);
 
   // 拉取 sessions
   useEffect(() => {
@@ -96,17 +97,12 @@ export function Live() {
       .catch((e) => setError(e.message));
   }, []);
 
-  // 拉取所选 session 的车手
+  // 拉取我在「订阅管理」中创建的订阅
   useEffect(() => {
-    if (!selectedSession) return;
-    api<{ session: Session; drivers: Driver[] }>(`/sessions/${selectedSession}`)
-      .then((r) => {
-        setDrivers(r.drivers);
-        setSelectedDriver((cur) => cur ?? r.drivers[0]?.driver_number ?? null);
-        setSubDriver((cur) => cur ?? r.drivers[0]?.driver_number ?? null);
-      })
+    api<{ subscriptions: Subscription[] }>('/subscriptions')
+      .then((r) => setSubs(r.subscriptions))
       .catch((e) => setError(e.message));
-  }, [selectedSession]);
+  }, []);
 
   // 建立 WS 连接
   useEffect(() => {
@@ -126,26 +122,38 @@ export function Live() {
 
   function handleMessage(m: { type: string; [k: string]: unknown }) {
     switch (m.type) {
-      case 'open':
-        setWsState('open');
-        break;
-      case 'closed':
-        setWsState('closed');
-        break;
       case 'subscribed': {
-        const id = m.id as string;
-        const f = (m.filter ?? {}) as { eventTypes?: EventType[]; sessionKey?: number; driverNumber?: number };
-        setActiveSubs((prev) => {
-          if (prev.some((s) => s.id === id)) return prev;
-          return [...prev, { id, eventTypes: f.eventTypes ?? [], sessionKey: f.sessionKey, driverNumber: f.driverNumber }];
-        });
+        const wsId = m.id as string;
+        const subscriptionId = m.subscriptionId as string | undefined;
+        if (!subscriptionId) break;
+        const filter = (m.filter ?? { eventTypes: [] }) as SubscriptionFilter;
+        const label = subsRef.current.find((s) => s.id === subscriptionId)?.label ?? null;
+        setActiveSubs((prev) =>
+          prev.some((s) => s.wsId === wsId) ? prev : [...prev, { wsId, subscriptionId, label, filter }],
+        );
+        pendingRef.current.delete(subscriptionId);
+        setPendingIds((prev) => prev.filter((id) => id !== subscriptionId));
         break;
       }
-      case 'unsubscribed':
-        setActiveSubs((prev) => prev.filter((s) => s.id !== (m.id as string)));
+      case 'unsubscribed': {
+        const wsId = m.id as string;
+        const sub = activeSubsRef.current.find((s) => s.wsId === wsId);
+        setActiveSubs((prev) => prev.filter((s) => s.wsId !== wsId));
+        if (sub) {
+          pendingRef.current.delete(sub.subscriptionId);
+          setPendingIds((prev) => prev.filter((id) => id !== sub.subscriptionId));
+        }
         break;
+      }
       case 'cleared':
+        pendingRef.current.clear();
+        setPendingIds([]);
         setActiveSubs([]);
+        break;
+      case 'error':
+        setError(m.message as string);
+        pendingRef.current.clear();
+        setPendingIds([]);
         break;
       case 'replay':
         if (m.status === 'started') setReplay({ running: true, emitted: 0 });
@@ -165,6 +173,7 @@ export function Live() {
         seqRef.current += 1;
         bufRef.current.push({
           i: seqRef.current,
+          driverNumber: ev.driverNumber,
           speed: (d.speed as number) ?? 0,
           throttle: (d.throttle as number) ?? 0,
           brake: (d.brake as number) ?? 0,
@@ -205,21 +214,26 @@ export function Live() {
     });
   }
 
-  function autoSubscribe() {
-    if (!selectedSession || !selectedDriver) return;
-    const key = `${selectedSession}:${selectedDriver}`;
-    if (autoSubKeyRef.current === key) return;
-    autoSubKeyRef.current = key;
-    const client = clientRef.current;
-    if (!client) return;
-    client.subscribe({ eventTypes: ['telemetry'], sessionKey: selectedSession, driverNumber: selectedDriver });
-    client.subscribe({ eventTypes: ['weather', 'race_control'], sessionKey: selectedSession });
+  function deactivate(wsId: string): void {
+    const target = activeSubsRef.current.find((s) => s.wsId === wsId);
+    if (!target || pendingRef.current.has(target.subscriptionId)) return;
+    pendingRef.current.add(target.subscriptionId);
+    setPendingIds((prev) => [...prev, target.subscriptionId]);
+    clientRef.current?.unsubscribe(wsId);
   }
 
-  useEffect(() => {
-    if (wsState === 'open' && selectedSession && selectedDriver != null) autoSubscribe();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [wsState, selectedSession, selectedDriver]);
+  function toggleSubscription(sub: Subscription): void {
+    if (!selectedSession || pendingRef.current.has(sub.id)) return;
+    if (!isFilterCompatible(sub.filter, selectedSession)) return;
+    const active = activeSubs.find((s) => s.subscriptionId === sub.id);
+    if (active) {
+      deactivate(active.wsId);
+      return;
+    }
+    pendingRef.current.add(sub.id);
+    setPendingIds((prev) => [...prev, sub.id]);
+    clientRef.current?.subscribeById(sub.id);
+  }
 
   async function startReplay() {
     if (!selectedSession) return;
@@ -237,18 +251,10 @@ export function Live() {
     }
   }
 
-  function addSubscription() {
-    const client = clientRef.current;
-    if (!client || !selectedSession) return;
-    client.subscribe({
-      eventTypes: subTypes,
-      sessionKey: selectedSession,
-      ...(subDriver != null ? { driverNumber: subDriver } : {}),
-    });
-  }
-
+  const displayDriver = deriveDisplayDriver(activeSubs.map((s) => s.filter));
   const data = [...bufRef.current];
-  const latest = data[data.length - 1];
+  const viewData = displayDriver == null ? data : data.filter((p) => p.driverNumber === displayDriver);
+  const latest = viewData[viewData.length - 1];
 
   return (
     <>
@@ -264,7 +270,17 @@ export function Live() {
             <div className="row" style={{ alignItems: 'flex-end' }}>
               <div className="field" style={{ flex: 1, marginBottom: 0, minWidth: 220 }}>
                 <label>比赛 session</label>
-                <select value={selectedSession ?? ''} onChange={(e) => { setSelectedSession(Number(e.target.value)); autoSubKeyRef.current = ''; setSelectedDriver(null); clientRef.current?.clear(); bufRef.current = []; setPositions(new Map()); setFeed([]); setWeather(null); }}>
+                <select value={selectedSession ?? ''} onChange={(e) => {
+                  setSelectedSession(Number(e.target.value));
+                  clientRef.current?.clear();
+                  bufRef.current = [];
+                  seqRef.current = 0;
+                  setPositions(new Map());
+                  setFeed([]);
+                  setWeather(null);
+                  pendingRef.current.clear();
+                  setPendingIds([]);
+                }}>
                   {sessions.map((s) => (
                     <option key={s.session_key} value={s.session_key}>
                       {s.country_name} · {s.session_name}（{s.session_key}）
@@ -291,36 +307,51 @@ export function Live() {
         <div className="panel">
           <div className="panel-head"><span className="dot" />订阅（只收你订的数据）</div>
           <div className="panel-body">
-            <div className="chip-row" style={{ marginBottom: 12 }}>
-              {ALL_EVENT_TYPES.map((t) => (
-                <button
-                  key={t}
-                  className={`chip ${subTypes.includes(t) ? 'on' : ''}`}
-                  onClick={() => setSubTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]))}
-                >
-                  {EVENT_TYPE_LABEL[t]}
-                </button>
-              ))}
-            </div>
-            <div className="row" style={{ alignItems: 'flex-end' }}>
-              <div className="field" style={{ marginBottom: 0, minWidth: 180 }}>
-                <label>限定车手（可选）</label>
-                <select value={subDriver ?? ''} onChange={(e) => setSubDriver(e.target.value ? Number(e.target.value) : null)}>
-                  <option value="">全部车手</option>
-                  {drivers.map((d) => <option key={d.driver_number} value={d.driver_number}>#{d.driver_number} {d.name_acronym}</option>)}
-                </select>
-              </div>
-              <button className="btn" onClick={addSubscription} disabled={subTypes.length === 0 || !selectedSession}>添加订阅</button>
-            </div>
+            {subs.length === 0 ? (
+              <div className="hint-note">还没有订阅规则，先去「订阅管理」创建一条，再回来激活。</div>
+            ) : (
+              <table className="data">
+                <thead><tr><th>操作</th><th>名称</th><th>规则</th></tr></thead>
+                <tbody>
+                  {subs.map((s) => {
+                    const compatible = isFilterCompatible(s.filter, selectedSession);
+                    const active = activeSubs.some((a) => a.subscriptionId === s.id);
+                    const pending = pendingIds.includes(s.id);
+                    return (
+                      <tr key={s.id} style={compatible ? undefined : { opacity: 0.45 }}>
+                        <td>
+                          <button
+                            className="btn sm"
+                            disabled={!compatible || !selectedSession || pending}
+                            onClick={() => toggleSubscription(s)}
+                          >
+                            {active ? '停用' : '激活'}
+                          </button>
+                        </td>
+                        <td>{s.label || <span className="muted">未命名</span>}</td>
+                        <td className="muted">
+                          {describeFilter(s.filter)}
+                          {!compatible && (
+                            <div className="hint-note">限定 session {s.filter.sessionKey}，与当前回放不符</div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
             <div className="chip-row" style={{ marginTop: 14 }}>
-              {activeSubs.length === 0 && <span className="hint-note">还没有活跃订阅</span>}
-              {activeSubs.map((s) => (
-                <span key={s.id} className="chip on">
-                  {s.eventTypes.map((t) => EVENT_TYPE_LABEL[t]).join('+')}
-                  {s.driverNumber != null ? ` · #${s.driverNumber}` : ''}
-                  <button onClick={() => clientRef.current?.unsubscribe(s.id)}>×</button>
-                </span>
-              ))}
+              {activeSubs.length === 0 ? (
+                <span className="hint-note">还没有激活的订阅</span>
+              ) : (
+                activeSubs.map((a) => (
+                  <span key={a.wsId} className="chip on">
+                    {a.label || describeFilter(a.filter)}
+                    <button onClick={() => deactivate(a.wsId)}>×</button>
+                  </span>
+                ))
+              )}
             </div>
           </div>
         </div>
@@ -341,7 +372,7 @@ export function Live() {
           <div className="panel-head">速度 Speed（km/h）</div>
           <div className="panel-body" style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data} margin={{ top: 8, right: 10, bottom: 0, left: -18 }}>
+              <LineChart data={viewData} margin={{ top: 8, right: 10, bottom: 0, left: -18 }}>
                 <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
                 <XAxis dataKey="i" tick={false} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} />
@@ -355,7 +386,7 @@ export function Live() {
           <div className="panel-head">油门 / 刹车（%）</div>
           <div className="panel-body" style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data} margin={{ top: 8, right: 10, bottom: 0, left: -18 }}>
+              <LineChart data={viewData} margin={{ top: 8, right: 10, bottom: 0, left: -18 }}>
                 <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
                 <XAxis dataKey="i" tick={false} axisLine={false} tickLine={false} />
                 <YAxis domain={[0, 100]} tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} />
