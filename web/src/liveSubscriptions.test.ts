@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveDisplayDriver, describeFilter, isFilterCompatible } from './liveSubscriptions';
+import { deriveDisplayDriver, describeFilter, displayDriverLabel, isFilterCompatible } from './liveSubscriptions';
 
 describe('describeFilter', () => {
   it('列出事件类型与车手', () => {
@@ -56,5 +56,23 @@ describe('deriveDisplayDriver', () => {
         { eventTypes: ['telemetry'], driverNumber: 44 },
       ]),
     ).toBe(1);
+  });
+});
+
+describe('displayDriverLabel', () => {
+  it('限定车手的遥测订阅显示车手号', () => {
+    expect(displayDriverLabel([{ eventTypes: ['telemetry'], driverNumber: 1 }])).toBe('车手 #1');
+  });
+
+  it('不限定车手的遥测订阅显示全部车手', () => {
+    expect(displayDriverLabel([{ eventTypes: ['telemetry'] }])).toBe('全部车手');
+  });
+
+  it('没有遥测订阅时不显示标签', () => {
+    expect(displayDriverLabel([{ eventTypes: ['weather', 'race_control'] }])).toBeNull();
+  });
+
+  it('非遥测订阅里的车手号不算数', () => {
+    expect(displayDriverLabel([{ eventTypes: ['weather'], driverNumber: 1 }])).toBeNull();
   });
 });

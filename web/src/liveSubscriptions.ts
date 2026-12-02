@@ -24,3 +24,9 @@ export function deriveDisplayDriver(filters: SubscriptionFilter[]): number | nul
   }
   return null;
 }
+
+export function displayDriverLabel(filters: SubscriptionFilter[]): string | null {
+  const driver = deriveDisplayDriver(filters);
+  if (driver != null) return `车手 #${driver}`;
+  return filters.some((filter) => filter.eventTypes.includes('telemetry')) ? '全部车手' : null;
+}

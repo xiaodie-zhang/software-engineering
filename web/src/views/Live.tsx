@@ -10,7 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api, auth } from '../api';
-import { deriveDisplayDriver, describeFilter, isFilterCompatible } from '../liveSubscriptions';
+import { deriveDisplayDriver, describeFilter, displayDriverLabel, isFilterCompatible } from '../liveSubscriptions';
 import { LiveClient } from '../ws';
 import type { RaceEvent, Session, Subscription, SubscriptionFilter } from '../types';
 
@@ -252,6 +252,7 @@ export function Live() {
   }
 
   const displayDriver = deriveDisplayDriver(activeSubs.map((s) => s.filter));
+  const driverLabel = displayDriverLabel(activeSubs.map((s) => s.filter));
   const data = [...bufRef.current];
   const viewData = displayDriver == null ? data : data.filter((p) => p.driverNumber === displayDriver);
   const latest = viewData[viewData.length - 1];
@@ -369,7 +370,7 @@ export function Live() {
 
       <div className="grid cols-2" style={{ marginBottom: 16 }}>
         <div className="panel">
-          <div className="panel-head">速度 Speed（km/h）</div>
+          <div className="panel-head">速度 Speed（km/h）{driverLabel ? ` · ${driverLabel}` : ''}</div>
           <div className="panel-body" style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={viewData} margin={{ top: 8, right: 10, bottom: 0, left: -18 }}>
@@ -383,7 +384,7 @@ export function Live() {
           </div>
         </div>
         <div className="panel">
-          <div className="panel-head">油门 / 刹车（%）</div>
+          <div className="panel-head">油门 / 刹车（%）{driverLabel ? ` · ${driverLabel}` : ''}</div>
           <div className="panel-body" style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={viewData} margin={{ top: 8, right: 10, bottom: 0, left: -18 }}>
