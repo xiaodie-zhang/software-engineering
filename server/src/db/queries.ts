@@ -97,6 +97,33 @@ export function getLapTelemetry(
   );
 }
 
+export function getLapLocation(
+  db: DatabaseSync,
+  sessionKey: number,
+  driverNumber: number,
+  lapNumber: number,
+): Row[] {
+  const laps = all(
+    db,
+    `SELECT ts FROM laps WHERE session_key = ? AND driver_number = ? ORDER BY lap_number`,
+    sessionKey,
+    driverNumber,
+  );
+  const lap = laps[lapNumber - 1];
+  if (!lap) return [];
+  const next = laps[lapNumber];
+  const start = lap.ts as number;
+  const end = next ? (next.ts as number) : start + 3 * 60_000;
+  return all(
+    db,
+    `SELECT ts, x, y, z FROM location WHERE session_key = ? AND driver_number = ? AND ts >= ? AND ts < ? ORDER BY ts`,
+    sessionKey,
+    driverNumber,
+    start,
+    end,
+  );
+}
+
 export function getDriverTelemetry(db: DatabaseSync, sessionKey: number, driverNumber: number, limit = 20000): Row[] {
   return all(
     db,

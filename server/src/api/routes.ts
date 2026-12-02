@@ -267,6 +267,18 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
     return { telemetry: rows };
   });
 
+  app.get('/api/sessions/:key/location', (req, reply) => {
+    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
+    const key = Number((req.params as { key: string }).key);
+    const { driver_number, lap_number } = req.query as { driver_number?: string; lap_number?: string };
+    const dn = Number(driver_number);
+    const ln = Number(lap_number);
+    if (!driver_number || !lap_number || Number.isNaN(dn) || Number.isNaN(ln)) {
+      return reply.code(400).send({ error: '需要 driver_number 和 lap_number' });
+    }
+    return { location: q.getLapLocation(db, key, dn, ln) };
+  });
+
   app.get('/api/sessions/:key/weather', (req, reply) => {
     if (!auth(req)) return reply.code(401).send({ error: '未认证' });
     const key = Number((req.params as { key: string }).key);
