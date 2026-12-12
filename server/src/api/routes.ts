@@ -45,7 +45,7 @@ const profileSchema = z.object({
   display_name: z.string().max(64).nullable().optional(),
   email: profileEmailSchema.optional(),
 });
-const passwordSchema = z.object({ old_password: z.string().min(1), new_password: z.string().min(4) });
+const passwordSchema = z.object({ old_password: z.string().min(1), new_password: z.string().min(1).max(128) });
 const keySchema = z.object({ label: z.string().optional() });
 const subSchema = z.object({ label: z.string().optional(), filter: filterSchema });
 
@@ -197,6 +197,9 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
     const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId) as { password_hash: string } | undefined;
     if (!row || !(await verifyPassword(body.data.old_password, row.password_hash))) {
       return fail(reply, 400, 'OLD_PASSWORD_WRONG', '原密码错误');
+    }
+    if (!isStrongPassword(body.data.new_password)) {
+      return fail(reply, 400, 'PASSWORD_TOO_WEAK', '密码需至少 8 位并包含大写字母、小写字母和数字');
     }
     const hash = await hashPassword(body.data.new_password);
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);

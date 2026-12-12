@@ -209,3 +209,44 @@ describe('profile email update', () => {
     expect(res.json().code).toBe('EMAIL_INVALID');
   });
 });
+
+describe('change password policy', () => {
+  let app: ReturnType<typeof makeApp>['app'];
+  let token: string;
+
+  beforeEach(async () => {
+    ({ app } = makeApp());
+    await app.ready();
+    const res = await app.inject({
+      method: 'POST', url: '/api/auth/register',
+      payload: { email: 'racer@example.com', password: 'Race2024' },
+    });
+    token = res.json().token;
+  });
+
+  it('拒绝弱新密码', async () => {
+    const res = await app.inject({
+      method: 'PUT', url: '/api/auth/me/password',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { old_password: 'Race2024', new_password: 'weakpass1' },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe('PASSWORD_TOO_WEAK');
+  });
+
+  it('接受强新密码并可用新密码登录', async () => {
+    const res = await app.inject({
+      method: 'PUT', url: '/api/auth/me/password',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { old_password: 'Race2024', new_password: 'Faster2025' },
+    });
+    expect(res.statusCode).toBe(200);
+
+    const login = await app.inject({
+      method: 'POST', url: '/api/auth/login',
+      payload: { username: 'racer@example.com', password: 'Faster2025' },
+    });
+    expect(login.statusCode).toBe(200);
+  });
+});
