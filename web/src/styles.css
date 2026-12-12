@@ -193,6 +193,8 @@ table.data tr:hover td { background: var(--bg-elevated); }
 .error { color: var(--red-bright); font-size: 13px; }
 .hint-note { color: var(--text-faint); font-size: 12.5px; }
 
+.flag-icon { vertical-align: -2px; margin-right: 6px; flex: none; }
+
 .guest-banner {
   display: flex;
   align-items: center;

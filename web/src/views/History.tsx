@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api } from '../api';
+import { FlagIcon } from '../components/FlagIcon';
 import { LapTrackMap } from '../components/LapTrackMap';
 import type { TrackPoint } from '../trackMap';
 import type { Driver, Lap, Session } from '../types';
@@ -224,7 +225,8 @@ export function History() {
                 <div className="item" key={i}>
                   <span className="t">{new Date(e.ts).toISOString().slice(11, 19)}</span>
                   <span className="msg">
-                    <b>{e.flag || e.category}</b> · {e.message}
+                    <FlagIcon flag={e.flag} category={e.category} />
+                    {e.message}
                     {e.driver_number != null ? ` · 车手 #${e.driver_number}` : ''}
                     {e.lap_number != null ? ` · 第 ${e.lap_number} 圈` : ''}
                   </span>
