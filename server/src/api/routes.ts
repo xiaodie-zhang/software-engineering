@@ -36,9 +36,14 @@ const registerSchema = z.object({
   role: z.enum(['fan', 'developer']).default('fan'),
 });
 const loginSchema = z.object({ username: z.string().min(1), password: z.string().min(1) });
+const profileEmailSchema = z.preprocess((value) => {
+  if (typeof value !== 'string') return value;
+  const normalized = value.trim().toLowerCase();
+  return normalized === '' ? null : normalized;
+}, z.union([z.string().email().max(128), z.null()]));
 const profileSchema = z.object({
   display_name: z.string().max(64).nullable().optional(),
-  email: z.string().max(128).nullable().optional(),
+  email: profileEmailSchema.optional(),
 });
 const passwordSchema = z.object({ old_password: z.string().min(1), new_password: z.string().min(4) });
 const keySchema = z.object({ label: z.string().optional() });
@@ -156,12 +161,30 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
     const userId = auth(req);
     if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     const body = profileSchema.safeParse(req.body ?? {});
-    if (!body.success) return fail(reply, 400, 'PROFILE_INVALID', '资料不合法');
+    if (!body.success) {
+      const emailIssue = body.error.issues.some((issue) => issue.path[0] === 'email');
+      return emailIssue
+        ? fail(reply, 400, 'EMAIL_INVALID', '邮箱格式不正确')
+        : fail(reply, 400, 'PROFILE_INVALID', '资料不合法');
+    }
     const u = getUser(userId);
     if (!u) return fail(reply, 401, 'USER_NOT_FOUND', '用户不存在');
+
     const display_name = body.data.display_name !== undefined ? body.data.display_name : u.display_name;
     const email = body.data.email !== undefined ? body.data.email : u.email;
-    db.prepare('UPDATE users SET display_name = ?, email = ? WHERE id = ?').run(display_name, email, userId);
+
+    if (email) {
+      const conflict = db
+        .prepare('SELECT id FROM users WHERE (email = ? OR lower(username) = ?) AND id != ?')
+        .get(email, email, userId);
+      if (conflict) return fail(reply, 409, 'EMAIL_TAKEN', '该邮箱已被注册');
+    }
+
+    // 邮箱派生的用户名跟随邮箱变化，避免旧邮箱继续作为用户名可登录。
+    const username = u.username === u.email && email ? email : u.username;
+    db.prepare('UPDATE users SET display_name = ?, email = ?, username = ? WHERE id = ?').run(
+      display_name, email, username, userId,
+    );
     return { user: publicUser(getUser(userId)!) };
   });
 

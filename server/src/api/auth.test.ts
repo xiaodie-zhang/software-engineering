@@ -144,3 +144,68 @@ describe('login by email or legacy username', () => {
     expect(res.json().code).toBe('INVALID_CREDENTIALS');
   });
 });
+
+describe('profile email update', () => {
+  let app: ReturnType<typeof makeApp>['app'];
+  let token: string;
+
+  beforeEach(async () => {
+    ({ app } = makeApp());
+    await app.ready();
+    const res = await app.inject({
+      method: 'POST', url: '/api/auth/register',
+      payload: { email: 'racer@example.com', password: 'Race2024' },
+    });
+    token = res.json().token;
+  });
+
+  it('规范化邮箱，并同步邮箱派生的用户名', async () => {
+    const res = await app.inject({
+      method: 'PUT', url: '/api/auth/me',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { email: ' New@Example.com ' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().user.email).toBe('new@example.com');
+    expect(res.json().user.username).toBe('new@example.com');
+  });
+
+  it('空字符串清空邮箱而不存空串', async () => {
+    const res = await app.inject({
+      method: 'PUT', url: '/api/auth/me',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { email: '' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().user.email).toBeNull();
+  });
+
+  it('不能改成他人已使用的邮箱（大小写不敏感）', async () => {
+    await app.inject({
+      method: 'POST', url: '/api/auth/register',
+      payload: { email: 'other@example.com', password: 'Race2024' },
+    });
+
+    const res = await app.inject({
+      method: 'PUT', url: '/api/auth/me',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { email: 'OTHER@example.com' },
+    });
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json().code).toBe('EMAIL_TAKEN');
+  });
+
+  it('拒绝非法邮箱', async () => {
+    const res = await app.inject({
+      method: 'PUT', url: '/api/auth/me',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { email: 'not-an-email' },
+    });
+
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe('EMAIL_INVALID');
+  });
+});
