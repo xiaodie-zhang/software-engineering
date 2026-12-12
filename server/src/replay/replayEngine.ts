@@ -116,6 +116,29 @@ export class ReplayEngine {
     this.controller?.abort();
   }
 
+  /** 比赛/练习正式开始的时刻；找不到标记时返回 null，保持从最早数据回放。 */
+  private sessionStartTs(sessionKey: number): number | null {
+    const row = this.db
+      .prepare(
+        "SELECT MIN(ts) AS ts FROM race_control WHERE session_key = ? AND message LIKE '%SESSION STARTED%'",
+      )
+      .get(sessionKey) as { ts: number | null } | undefined;
+    return row?.ts ?? null;
+  }
+
+  /** 正式开始时最后一份完整排名快照，用作回放的初始排名。 */
+  private lastPositionSnapshot(sessionKey: number, before: number): ReplayRow[] {
+    return this.db
+      .prepare(
+        `SELECT ts, driver_number, position FROM position
+         WHERE session_key = ? AND ts = (
+           SELECT MAX(ts) FROM position WHERE session_key = ? AND ts < ?
+         )
+         ORDER BY position`,
+      )
+      .all(sessionKey, sessionKey, before) as unknown as ReplayRow[];
+  }
+
   async start(sessionKey: number, meetingKey: number, opts: ReplayOptions = {}): Promise<{ emitted: number; aborted: boolean }> {
     this.stop();
     // 每次启动分配一个运行代次，避免旧运行的收尾覆盖新运行的 controller/状态
@@ -126,12 +149,18 @@ export class ReplayEngine {
     this.speed = opts.speed ?? 60;
     this.emitted = 0;
     const types = opts.eventTypes && opts.eventTypes.length > 0 ? opts.eventTypes : ALL_EVENT_TYPES;
+    const startTs = this.sessionStartTs(sessionKey);
+    if (startTs !== null && types.includes('position')) {
+      for (const row of this.lastPositionSnapshot(sessionKey, startTs)) {
+        this.bus.publish(rowToEvent('position', row, sessionKey, meetingKey));
+      }
+    }
     const maxDelayMs = opts.maxDelayMs ?? 5000;
     const skipGapMs = opts.skipGapMs ?? 30_000;
 
     const cursors: Cursor[] = [];
     for (const type of types) {
-      const iter = replayCursor(this.db, sessionKey, type);
+      const iter = replayCursor(this.db, sessionKey, type, startTs);
       const first = iter.next();
       cursors.push({ type, iter, current: first.done ? null : first.value });
     }

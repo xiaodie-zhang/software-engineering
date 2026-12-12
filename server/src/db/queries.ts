@@ -145,17 +145,20 @@ export function replayCursor(
   db: DatabaseSync,
   sessionKey: number,
   type: string,
+  sinceTs?: number | null,
 ): NodeJS.Iterator<ReplayRow> {
+  const since = sinceTs == null ? '' : ' AND ts >= ?';
   const sqlByType: Record<string, string> = {
-    telemetry: `SELECT ts, driver_number, speed, throttle, brake, rpm, gear, drs FROM car_data WHERE session_key = ? ORDER BY ts`,
-    location: `SELECT ts, driver_number, x, y, z FROM location WHERE session_key = ? ORDER BY ts`,
-    lap: `SELECT ts, driver_number, lap_number, lap_duration, sector1, sector2, sector3 FROM laps WHERE session_key = ? ORDER BY ts`,
-    position: `SELECT ts, driver_number, position FROM position WHERE session_key = ? ORDER BY ts`,
-    pit: `SELECT ts, driver_number, lap_number, duration FROM pit WHERE session_key = ? ORDER BY ts`,
-    weather: `SELECT ts, air_temperature, track_temperature, humidity, wind, rainfall FROM weather WHERE session_key = ? ORDER BY ts`,
-    race_control: `SELECT ts, category, flag, message, driver_number, lap_number FROM race_control WHERE session_key = ? ORDER BY ts`,
+    telemetry: `SELECT ts, driver_number, speed, throttle, brake, rpm, gear, drs FROM car_data WHERE session_key = ?${since} ORDER BY ts`,
+    location: `SELECT ts, driver_number, x, y, z FROM location WHERE session_key = ?${since} ORDER BY ts`,
+    lap: `SELECT ts, driver_number, lap_number, lap_duration, sector1, sector2, sector3 FROM laps WHERE session_key = ?${since} ORDER BY ts`,
+    position: `SELECT ts, driver_number, position FROM position WHERE session_key = ?${since} ORDER BY ts`,
+    pit: `SELECT ts, driver_number, lap_number, duration FROM pit WHERE session_key = ?${since} ORDER BY ts`,
+    weather: `SELECT ts, air_temperature, track_temperature, humidity, wind, rainfall FROM weather WHERE session_key = ?${since} ORDER BY ts`,
+    race_control: `SELECT ts, category, flag, message, driver_number, lap_number FROM race_control WHERE session_key = ?${since} ORDER BY ts`,
   };
   const sql = sqlByType[type];
   if (!sql) throw new Error(`Unknown replay type: ${type}`);
-  return db.prepare(sql).iterate(sessionKey) as unknown as NodeJS.Iterator<ReplayRow>;
+  const params = sinceTs == null ? [sessionKey] : [sessionKey, sinceTs];
+  return db.prepare(sql).iterate(...params) as unknown as NodeJS.Iterator<ReplayRow>;
 }
