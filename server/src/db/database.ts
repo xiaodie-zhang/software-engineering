@@ -149,13 +149,7 @@ CREATE TABLE IF NOT EXISTS subscriptions (
 CREATE INDEX IF NOT EXISTS idx_subscriptions_owner ON subscriptions(owner_type, owner_id);
 `;
 
-/** 轻量迁移：为已存在的 users 表补齐新增列（幂等）。 */
-function migrate(db: DatabaseSync): void {
-  const cols = (db.prepare('PRAGMA table_info(users)').all() as { name: string }[]).map((r) => r.name);
-  if (!cols.includes('role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'fan'");
-  if (!cols.includes('display_name')) db.exec('ALTER TABLE users ADD COLUMN display_name TEXT');
-  if (!cols.includes('email')) db.exec('ALTER TABLE users ADD COLUMN email TEXT');
-}
+import { migrate } from './migrate.js';
 
 export function openDatabase(dbPath: string): DatabaseSync {
   if (dbPath !== ':memory:') {
