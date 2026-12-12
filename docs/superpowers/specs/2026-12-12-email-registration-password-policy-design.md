@@ -54,7 +54,7 @@
   - 密码不符合策略 → 400 `PASSWORD_TOO_WEAK`（替换原来的泛化 `INVALID_REGISTER`；其他格式错误仍用 `INVALID_REGISTER` / `EMAIL_INVALID`）。
   - 插入时 `username = 规范化邮箱`。
 - 登录：按 `username = ?` 或 `email = lower(?)` 查找，先按原样匹配用户名，再按小写匹配邮箱。
-- 个人资料更新：邮箱允许为 `null`；非空时 trim + 小写 + 格式校验 + 唯一性校验（排除自己），冲突返回 409 `EMAIL_TAKEN`。
+- 个人资料更新：历史用户名账号的邮箱允许清空为 `null`；邮箱注册的账号（`username === email`）不能清空邮箱，返回 400 `EMAIL_REQUIRED`，避免旧邮箱继续作为登录名、也避免该邮箱无法再次注册。非空时 trim + 小写 + 格式校验 + 唯一性校验（排除自己），冲突返回 409 `EMAIL_TAKEN`。
 - 数据库迁移：新增 `CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users(email) WHERE email IS NOT NULL;`（写入前已统一小写）。若已有重复邮箱导致索引创建失败，迁移时先清理重复（保留最早创建者，其余置空）并记录日志——当前库无此情况。
 
 ### 前端
@@ -65,7 +65,7 @@
   - 密码框下方显示规则提示：「至少 8 位，包含大写字母、小写字母和数字」。
   - 注册请求体改为 `{ email, password, role }`；登录请求体继续用 `username` 字段承载邮箱或用户名。
 - 个人资料页：邮箱输入框增加格式提示；修改密码区域增加同一套规则提示。
-- i18n：新增 `login.email`、`login.passwordHint`、`profile.emailHint`、`profile.passwordHint`、`error.EMAIL_TAKEN`、`error.EMAIL_INVALID`、`error.PASSWORD_TOO_WEAK` 等中英文词条；`web/src/i18n/messages.test.ts` 的 key 对齐测试需通过。
+- i18n：新增 `login.email`、`login.passwordHint`、`profile.emailHint`、`profile.passwordHint`、`error.EMAIL_TAKEN`、`error.EMAIL_INVALID`、`error.PASSWORD_TOO_WEAK`、`error.EMAIL_REQUIRED` 等中英文词条；`web/src/i18n/messages.test.ts` 的 key 对齐测试需通过。
 - 开发者页接口说明里的注册示例同步为邮箱字段。
 
 ### 测试
@@ -77,6 +77,7 @@
   - 非法邮箱 → 400 `EMAIL_INVALID`。
   - 历史用户名账号仍可用用户名登录。
   - 修改密码时弱密码被拒绝。
+  - 邮箱注册的账号不能清空邮箱（400 `EMAIL_REQUIRED`），清空后原邮箱仍可登录；历史用户名账号可以清空邮箱且用户名不变。
 - i18n 字典 key 对齐测试覆盖新增词条。
 
 ## 留给实现者的决定

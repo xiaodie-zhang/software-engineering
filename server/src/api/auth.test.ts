@@ -147,10 +147,11 @@ describe('login by email or legacy username', () => {
 
 describe('profile email update', () => {
   let app: ReturnType<typeof makeApp>['app'];
+  let db: ReturnType<typeof makeApp>['db'];
   let token: string;
 
   beforeEach(async () => {
-    ({ app } = makeApp());
+    ({ app, db } = makeApp());
     await app.ready();
     const res = await app.inject({
       method: 'POST', url: '/api/auth/register',
@@ -171,15 +172,42 @@ describe('profile email update', () => {
     expect(res.json().user.username).toBe('new@example.com');
   });
 
-  it('空字符串清空邮箱而不存空串', async () => {
+  it('邮箱注册的账号不能清空登录邮箱', async () => {
     const res = await app.inject({
       method: 'PUT', url: '/api/auth/me',
       headers: { authorization: `Bearer ${token}` },
       payload: { email: '' },
     });
 
+    expect(res.statusCode).toBe(400);
+    expect(res.json().code).toBe('EMAIL_REQUIRED');
+
+    const login = await app.inject({
+      method: 'POST', url: '/api/auth/login',
+      payload: { username: 'racer@example.com', password: 'Race2024' },
+    });
+    expect(login.statusCode).toBe(200);
+  });
+
+  it('历史用户名账号可以清空邮箱', async () => {
+    db.prepare(
+      'INSERT INTO users (id, username, password_hash, email, created_at) VALUES (?, ?, ?, ?, ?)',
+    ).run('legacy', 'demo', await hashPassword('demo1234'), 'demo@example.com', Date.now());
+    const login = await app.inject({
+      method: 'POST', url: '/api/auth/login',
+      payload: { username: 'demo', password: 'demo1234' },
+    });
+    const legacyToken = login.json().token;
+
+    const res = await app.inject({
+      method: 'PUT', url: '/api/auth/me',
+      headers: { authorization: `Bearer ${legacyToken}` },
+      payload: { email: '' },
+    });
+
     expect(res.statusCode).toBe(200);
     expect(res.json().user.email).toBeNull();
+    expect(res.json().user.username).toBe('demo');
   });
 
   it('不能改成他人已使用的邮箱（大小写不敏感）', async () => {

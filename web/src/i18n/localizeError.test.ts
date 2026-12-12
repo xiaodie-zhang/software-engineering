@@ -17,5 +17,9 @@ describe('localizeServerError', () => {
     expect(localizeServerError('EMAIL_TAKEN', 'x', 'en')).toBe('This email is already registered');
     expect(localizeServerError('EMAIL_INVALID', 'x', 'en')).toBe('Invalid email address');
     expect(localizeServerError('PASSWORD_TOO_WEAK', 'x', 'en')).toContain('at least 8 characters');
+    expect(localizeServerError('EMAIL_REQUIRED', 'x', 'zh')).toBe('邮箱是登录账号，不能清空；可改为其他邮箱');
+    expect(localizeServerError('EMAIL_REQUIRED', 'x', 'en')).toBe(
+      'Email is your login and cannot be removed; change it to another address instead',
+    );
   });
 });

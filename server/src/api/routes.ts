@@ -173,6 +173,11 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
     const display_name = body.data.display_name !== undefined ? body.data.display_name : u.display_name;
     const email = body.data.email !== undefined ? body.data.email : u.email;
 
+    // 邮箱注册的账号以邮箱作为登录名，清空会锁死登录并留下旧邮箱别名。
+    if (email === null && u.email !== null && u.username === u.email) {
+      return fail(reply, 400, 'EMAIL_REQUIRED', '邮箱是登录账号，不能清空；可改为其他邮箱');
+    }
+
     if (email) {
       const conflict = db
         .prepare('SELECT id FROM users WHERE (email = ? OR lower(username) = ?) AND id != ?')
