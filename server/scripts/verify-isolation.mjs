@@ -4,22 +4,23 @@
 //
 // 前置：后端已启动（:4000），且已回填至少一个 session（默认 9523）。
 // 运行：node scripts/verify-isolation.mjs   （或 npm run verify:isolation）
+// 账号可用 F1_EMAIL / F1_PASS 覆盖；不存在时自动用该邮箱注册。
 
 const BASE = process.env.BASE ?? 'http://localhost:4000';
 const SESSION = Number(process.env.SESSION ?? 9523);
-const USER = process.env.F1_USER ?? 'demo';
-const PASS = process.env.F1_PASS ?? 'demo1234';
+const EMAIL = process.env.F1_EMAIL ?? 'demo@racepulse.local';
+const PASS = process.env.F1_PASS ?? 'Demo1234';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 async function getToken() {
   let r = await fetch(`${BASE}/api/auth/login`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username: USER, password: PASS }),
+    body: JSON.stringify({ username: EMAIL, password: PASS }),
   });
   if (!r.ok) {
     r = await fetch(`${BASE}/api/auth/register`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: USER, password: PASS }),
+      body: JSON.stringify({ email: EMAIL, password: PASS }),
     });
   }
   const j = await r.json();
