@@ -1,10 +1,5 @@
 export type Role = 'fan' | 'developer';
 
-export const ROLE_LABEL: Record<Role, string> = {
-  fan: '普通用户',
-  developer: '开发者',
-};
-
 export type EventType =
   | 'telemetry'
   | 'location'
@@ -23,16 +18,6 @@ export const ALL_EVENT_TYPES: EventType[] = [
   'weather',
   'race_control',
 ];
-
-export const EVENT_TYPE_LABEL: Record<EventType, string> = {
-  telemetry: '遥测',
-  location: '位置',
-  lap: '圈速',
-  position: '排名',
-  pit: '进站',
-  weather: '天气',
-  race_control: '赛事事件',
-};
 
 export interface SubscriptionFilter {
   eventTypes: EventType[];

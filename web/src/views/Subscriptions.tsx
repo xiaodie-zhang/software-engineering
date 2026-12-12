@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useI18n } from '../i18n';
+import type { MessageKey } from '../i18n/messages';
 import { describeFilter } from '../liveSubscriptions';
 import type { Driver, EventType, Session, Subscription } from '../types';
-import { ALL_EVENT_TYPES, EVENT_TYPE_LABEL } from '../types';
+import { ALL_EVENT_TYPES } from '../types';
 
 export function Subscriptions() {
   const { t } = useI18n();
@@ -67,7 +68,7 @@ export function Subscriptions() {
       resetForm();
       load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '保存失败');
+      setError(err instanceof Error ? err.message : t('subscriptions.saveFailed'));
     }
   }
 
@@ -87,73 +88,73 @@ export function Subscriptions() {
   return (
     <>
       <header>
-        <h1>订阅管理</h1>
-        <p className="sub">创建、修改、取消你的数据订阅规则——按数据类型、比赛、车手缩小到只关心的一小部分。</p>
+        <h1>{t('subscriptions.title')}</h1>
+        <p className="sub">{t('subscriptions.subtitle')}</p>
       </header>
 
       <div className="grid" style={{ gridTemplateColumns: '1fr 1.4fr', alignItems: 'start' }}>
         <div className="panel">
-          <div className="panel-head">{editing ? '编辑订阅' : '新建订阅'}</div>
+          <div className="panel-head">{editing ? t('subscriptions.edit') : t('subscriptions.new')}</div>
           <form className="panel-body" onSubmit={submit}>
             <div className="field">
-              <label>名称（可选）</label>
-              <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="例如：汉密尔顿的遥测" />
+              <label>{t('subscriptions.name')}</label>
+              <input value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t('subscriptions.namePlaceholder')} />
             </div>
             <div className="field">
-              <label>数据类型</label>
+              <label>{t('subscriptions.dataTypes')}</label>
               <div className="chip-row">
-                {ALL_EVENT_TYPES.map((t) => (
+                {ALL_EVENT_TYPES.map((type) => (
                   <button
                     type="button"
-                    key={t}
-                    className={`chip ${types.includes(t) ? 'on' : ''}`}
-                    onClick={() => setTypes((prev) => (prev.includes(t) ? prev.filter((x) => x !== t) : [...prev, t]))}
+                    key={type}
+                    className={`chip ${types.includes(type) ? 'on' : ''}`}
+                    onClick={() => setTypes((prev) => (prev.includes(type) ? prev.filter((x) => x !== type) : [...prev, type]))}
                   >
-                    {EVENT_TYPE_LABEL[t]}
+                    {t(`eventType.${type}` as MessageKey)}
                   </button>
                 ))}
               </div>
             </div>
             <div className="field">
-              <label>限定比赛 session（可选）</label>
+              <label>{t('subscriptions.sessionLimit')}</label>
               <select value={sessionKey ?? ''} onChange={(e) => setSessionKey(e.target.value ? Number(e.target.value) : null)}>
-                <option value="">不限定</option>
+                <option value="">{t('subscriptions.any')}</option>
                 {sessions.map((s) => <option key={s.session_key} value={s.session_key}>{s.country_name} · {s.session_name}</option>)}
               </select>
             </div>
             <div className="field">
-              <label>限定车手（可选）</label>
+              <label>{t('subscriptions.driverLimit')}</label>
               <select value={driverNumber ?? ''} onChange={(e) => setDriverNumber(e.target.value ? Number(e.target.value) : null)} disabled={!sessionKey}>
-                <option value="">不限定</option>
+                <option value="">{t('subscriptions.any')}</option>
                 {drivers.map((d) => <option key={d.driver_number} value={d.driver_number}>#{d.driver_number} {d.name_acronym}</option>)}
               </select>
             </div>
             {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
             <div className="row">
-              <button className="btn primary" disabled={types.length === 0}>{editing ? '保存修改' : '创建订阅'}</button>
-              {editing && <button type="button" className="btn ghost" onClick={resetForm}>取消</button>}
+              <button className="btn primary" disabled={types.length === 0}>{editing ? t('subscriptions.save') : t('subscriptions.create')}</button>
+              {editing && <button type="button" className="btn ghost" onClick={resetForm}>{t('subscriptions.cancel')}</button>}
             </div>
           </form>
         </div>
 
         <div className="panel">
-          <div className="panel-head">我的订阅</div>
+          <div className="panel-head">{t('subscriptions.mine')}</div>
           <div className="panel-body" style={{ padding: 0 }}>
             {subs.length === 0 ? (
-              <div style={{ padding: 20 }} className="hint-note">还没有订阅规则，先创建一个。</div>
+              <div style={{ padding: 20 }} className="hint-note">{t('subscriptions.empty')}</div>
             ) : (
               <table className="data">
                 <thead>
-                  <tr><th>名称</th><th>规则</th><th>操作</th></tr>
+                  <tr><th>{t('subscriptions.colName')}</th><th>{t('subscriptions.colRule')}</th><th>{t('subscriptions.colAction')}</th></tr>
                 </thead>
                 <tbody>
                   {subs.map((s) => (
                     <tr key={s.id}>
-                      <td>{s.label || <span className="muted">未命名</span>}</td>
+                      <td>{s.label || <span className="muted">{t('subscriptions.unnamed')}</span>}</td>
                       <td className="muted">{describeFilter(s.filter, t)}</td>
                       <td>
-                        <button className="btn sm ghost" onClick={() => startEdit(s)}>编辑</button>
-                        <button className="btn sm danger" onClick={() => remove(s.id)}>删除</button>
+                        <button className="btn sm ghost" onClick={() => startEdit(s)}>{t('subscriptions.editAction')}</button>
+                        <button className="btn sm danger" onClick={() => remove(s.id)}>{t('subscriptions.deleteAction')}</button>
                       </td>
                     </tr>
                   ))}
