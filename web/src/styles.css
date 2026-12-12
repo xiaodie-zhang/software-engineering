@@ -46,6 +46,7 @@ input, select, textarea { font-family: inherit; }
 
 /* ============ App shell ============ */
 .shell { display: grid; grid-template-columns: 208px 1fr; grid-template-rows: 46px 1fr; height: 100vh; }
+.shell.guest { grid-template-columns: 1fr; }
 
 .topbar {
   grid-column: 1 / -1;

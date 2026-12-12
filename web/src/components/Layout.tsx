@@ -32,7 +32,7 @@ export function Layout(props: {
     : NAV.filter((n) => n.key === 'history');
 
   return (
-    <div className="shell">
+    <div className={`shell${props.user ? '' : ' guest'}`}>
       <div className="topbar">
         <span className="brand">
           F1 <span className="red">LIVE</span> DATA
@@ -60,25 +60,27 @@ export function Layout(props: {
           )}
         </div>
       </div>
-      <nav className="rail">
-        <div className="rail-label">导航</div>
-        {items.map((n) => (
-          <button
-            key={n.key}
-            className={`nav ${props.view === n.key ? 'active' : ''}`}
-            onClick={() => props.onNav(n.key)}
-          >
-            <span className="nav-ico">{n.icon}</span>
-            {n.label}
-          </button>
-        ))}
-        <div className="spacer" />
-        <div className="rail-foot">
-          数据源 OpenF1
-          <br />
-          历史数据 2023 起
-        </div>
-      </nav>
+      {props.user && (
+        <nav className="rail">
+          <div className="rail-label">导航</div>
+          {items.map((n) => (
+            <button
+              key={n.key}
+              className={`nav ${props.view === n.key ? 'active' : ''}`}
+              onClick={() => props.onNav(n.key)}
+            >
+              <span className="nav-ico">{n.icon}</span>
+              {n.label}
+            </button>
+          ))}
+          <div className="spacer" />
+          <div className="rail-foot">
+            数据源 OpenF1
+            <br />
+            历史数据 2023 起
+          </div>
+        </nav>
+      )}
       <main className="main">
         {!props.user && (
           <div className="guest-banner">
