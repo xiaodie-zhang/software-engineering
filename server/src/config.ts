@@ -15,7 +15,7 @@ export const config = {
   jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-change-me-in-production',
   jwtExpiresIn: '7d' as const,
   openf1Base: process.env.OPENF1_BASE ?? 'https://api.openf1.org/v1',
-  openf1UserAgent: 'f1-platform-demo/0.1',
+  openf1UserAgent: 'racepulse-demo/0.1',
   /** OpenF1 免费层限速：最小请求间隔 400ms（≈2.5 req/s，稳在 3 req/s 以内）+ 30 req/min */
   openf1MinIntervalMs: 400,
   openf1RatePerMinute: 30,

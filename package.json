@@ -1,8 +1,8 @@
 {
-  "name": "f1-data-platform",
+  "name": "racepulse",
   "version": "0.1.0",
   "private": true,
-  "description": "F1 实时数据平台 —— 基于 OpenF1 的毕设原型",
+  "description": "RacePulse —— 基于 OpenF1 的 F1 赛车实时数据平台",
   "workspaces": [
     "server",
     "web"
