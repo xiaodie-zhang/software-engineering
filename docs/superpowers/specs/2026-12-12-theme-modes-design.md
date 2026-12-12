@@ -120,7 +120,7 @@ color-scheme: light;
 --auth-image: url('/login-hero-day.jpg');
 --auth-scrim-x: linear-gradient(100deg, rgba(255,255,255,0) 0%, rgba(255,255,255,.04) 38%, rgba(255,255,255,.62) 70%, rgba(255,255,255,.85) 100%);
 --auth-scrim-y: linear-gradient(180deg, rgba(255,255,255,.25) 0%, rgba(255,255,255,0) 32%, rgba(255,255,255,.55) 100%);
---auth-scrim-mobile: linear-gradient(180deg, rgba(255,255,255,.35) 0%, rgba(255,255,255,.78) 100%);
+--auth-scrim-mobile: linear-gradient(180deg, rgba(255,255,255,.18) 0%, rgba(255,255,255,.62) 100%);
 --auth-position: center 55%;
 --auth-position-mobile: 58% 45%;
 ```
