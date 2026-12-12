@@ -22,7 +22,7 @@ export function Login(props: {
     setBusy(true);
     setError('');
     try {
-      const body = mode === 'register' ? { username, password, role } : { username, password };
+      const body = mode === 'register' ? { email: username, password, role } : { username, password };
       const r = await api<{ token: string; user: { id: string; username: string; display_name: string | null; email: string | null; role: Role } }>(
         `/auth/${mode}`,
         { method: 'POST', body: JSON.stringify(body) },
@@ -43,12 +43,27 @@ export function Login(props: {
         </h1>
         <p className="sub">{t('login.subtitle')}</p>
         <div className="field">
-          <label>{t('login.username')}</label>
-          <input value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required />
+          <label>{t(mode === 'register' ? 'login.email' : 'login.identifier')}</label>
+          <input
+            type={mode === 'register' ? 'email' : 'text'}
+            autoComplete={mode === 'register' ? 'email' : 'username'}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            autoFocus
+            required
+          />
         </div>
         <div className="field">
           <label>{t('login.password')}</label>
-          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <input
+            type="password"
+            autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+            minLength={mode === 'register' ? 8 : undefined}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+          />
+          {mode === 'register' && <span className="hint">{t('login.passwordHint')}</span>}
         </div>
         {mode === 'register' && (
           <div className="field">
