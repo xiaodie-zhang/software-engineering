@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { MessageKey } from './i18n/messages';
 import { translate, type Lang } from './i18n/store';
-import { deriveDisplayDriver, describeFilter, displayDriverLabel, isFilterCompatible } from './liveSubscriptions';
+import { deriveDisplayDriver, describeFilter, displayDriverLabel, isFilterCompatible, subscriptionMatchStatus } from './liveSubscriptions';
 
 const tFor = (lang: Lang) => (key: MessageKey, params?: Record<string, string | number>) =>
   translate(lang, key, params);
@@ -49,6 +49,21 @@ describe('isFilterCompatible', () => {
 
   it('当前没有选中 session 时，限定 session 的订阅不兼容', () => {
     expect(isFilterCompatible({ eventTypes: ['telemetry'], sessionKey: 5 }, null)).toBe(false);
+  });
+});
+
+describe('subscriptionMatchStatus', () => {
+  it('未激活的订阅显示 inactive', () => {
+    expect(subscriptionMatchStatus({ eventTypes: ['telemetry'], sessionKey: 5 }, false, 5)).toBe('inactive');
+  });
+
+  it('激活且限定当前场次或未限定场次时显示 active-matching', () => {
+    expect(subscriptionMatchStatus({ eventTypes: ['telemetry'], sessionKey: 5 }, true, 5)).toBe('active-matching');
+    expect(subscriptionMatchStatus({ eventTypes: ['telemetry'] }, true, 5)).toBe('active-matching');
+  });
+
+  it('激活但限定其它场次时显示 active-not-matching', () => {
+    expect(subscriptionMatchStatus({ eventTypes: ['telemetry'], sessionKey: 6 }, true, 5)).toBe('active-not-matching');
   });
 });
 

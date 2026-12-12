@@ -12,7 +12,7 @@ import {
 import { api, auth } from '../api';
 import { useI18n } from '../i18n';
 import { localizeServerError } from '../i18n/localizeError';
-import { deriveDisplayDriver, describeFilter, displayDriverLabel, isFilterCompatible } from '../liveSubscriptions';
+import { deriveDisplayDriver, describeFilter, displayDriverLabel, subscriptionMatchStatus } from '../liveSubscriptions';
 import { LiveClient } from '../ws';
 import type { RaceEvent, Session, Subscription, SubscriptionFilter } from '../types';
 
@@ -236,7 +236,6 @@ export function Live() {
 
   function toggleSubscription(sub: Subscription): void {
     if (!selectedSession || pendingRef.current.has(sub.id)) return;
-    if (!isFilterCompatible(sub.filter, selectedSession)) return;
     const active = activeSubs.find((s) => s.subscriptionId === sub.id);
     if (active) {
       deactivate(active.wsId);
@@ -263,8 +262,11 @@ export function Live() {
     }
   }
 
-  const displayDriver = deriveDisplayDriver(activeSubs.map((s) => s.filter));
-  const driverLabel = displayDriverLabel(activeSubs.map((s) => s.filter), t);
+  const matchingFilters = activeSubs
+    .filter((a) => subscriptionMatchStatus(a.filter, true, selectedSession) === 'active-matching')
+    .map((a) => a.filter);
+  const displayDriver = deriveDisplayDriver(matchingFilters);
+  const driverLabel = displayDriverLabel(matchingFilters, t);
   const data = [...bufRef.current];
   const viewData = displayDriver == null ? data : data.filter((p) => p.driverNumber === displayDriver);
   const latest = viewData[viewData.length - 1];
@@ -276,11 +278,10 @@ export function Live() {
         <p className="sub">{t('live.subtitle')}</p>
       </header>
 
-      <div className="grid" style={{ marginBottom: 16 }}>
-        <div className="panel">
-          <div className="panel-head"><span className={`dot ${replay.running ? 'live' : ''}`} />{t('live.replayControl')}</div>
-          <div className="panel-body">
-            <div className="row" style={{ alignItems: 'flex-end' }}>
+      <div className="panel" style={{ marginBottom: 16 }}>
+        <div className="panel-head"><span className={`dot ${replay.running ? 'live' : ''}`} />{t('live.replayDashboard')}</div>
+        <div className="panel-body">
+          <div className="row" style={{ alignItems: 'flex-end', marginBottom: 18 }}>
               <div className="field" style={{ flex: 1, marginBottom: 0, minWidth: 220 }}>
                 <label>{t('live.session')}</label>
                 <select value={selectedSession ?? ''} onChange={(e) => {
@@ -314,39 +315,42 @@ export function Live() {
               )}
               <span className="hint-note">{t('live.emitted', { n: replay.emitted })}</span>
             </div>
-          </div>
-        </div>
-
-        <div className="panel">
-          <div className="panel-head"><span className="dot" />{t('live.subscriptions')}</div>
-          <div className="panel-body">
+            <div className="divider" />
+            <div className="section-title">{t('live.subscriptions')}</div>
             {subs.length === 0 ? (
               <div className="hint-note">{t('live.noSubscriptions')}</div>
             ) : (
               <table className="data">
-                <thead><tr><th>{t('live.colAction')}</th><th>{t('live.colName')}</th><th>{t('live.colRule')}</th></tr></thead>
+                <thead><tr><th>{t('live.colName')}</th><th>{t('live.colSession')}</th><th>{t('live.colStatus')}</th></tr></thead>
                 <tbody>
                   {subs.map((s) => {
-                    const compatible = isFilterCompatible(s.filter, selectedSession);
                     const active = activeSubs.some((a) => a.subscriptionId === s.id);
+                    const status = subscriptionMatchStatus(s.filter, active, selectedSession);
+                    const statusKey = status === 'active-matching'
+                      ? 'live.statusMatching'
+                      : status === 'active-not-matching'
+                        ? 'live.statusNotMatching'
+                        : 'live.statusInactive';
                     const pending = pendingIds.includes(s.id);
                     return (
-                      <tr key={s.id} style={compatible ? undefined : { opacity: 0.45 }}>
+                      <tr key={s.id}>
+                        <td>
+                          <div>{s.label || <span className="muted">{t('live.unnamed')}</span>}</div>
+                          <span className="sub-rule">{describeFilter(s.filter, t)}</span>
+                        </td>
+                        <td className="mono">{s.filter.sessionKey ?? t('live.anySession')}</td>
                         <td>
                           <button
-                            className="btn sm"
-                            disabled={!compatible || !selectedSession || pending}
+                            type="button"
+                            className={`status-toggle status-${status}`}
+                            disabled={!selectedSession || pending}
+                            aria-pressed={active}
+                            aria-label={active ? t('live.deactivate') : t('live.activate')}
+                            title={active ? t('live.deactivate') : t('live.activate')}
                             onClick={() => toggleSubscription(s)}
                           >
-                            {active ? t('live.deactivate') : t('live.activate')}
+                            {t(statusKey)}
                           </button>
-                        </td>
-                        <td>{s.label || <span className="muted">{t('live.unnamed')}</span>}</td>
-                        <td className="muted">
-                          {describeFilter(s.filter, t)}
-                          {!compatible && (
-                            <div className="hint-note">{t('live.sessionMismatch', { n: s.filter.sessionKey ?? '' })}</div>
-                          )}
                         </td>
                       </tr>
                     );
@@ -354,20 +358,11 @@ export function Live() {
                 </tbody>
               </table>
             )}
-            <div className="chip-row" style={{ marginTop: 14 }}>
-              {activeSubs.length === 0 ? (
-                <span className="hint-note">{t('live.noActive')}</span>
-              ) : (
-                activeSubs.map((a) => (
-                  <span key={a.wsId} className="chip on">
-                    {a.label || describeFilter(a.filter, t)}
-                    <button onClick={() => deactivate(a.wsId)}>×</button>
-                  </span>
-                ))
-              )}
+            <div className="match-note">
+              <span className="ico" aria-hidden="true">ⓘ</span>
+              <span>{t('live.matchNote')}</span>
             </div>
           </div>
-        </div>
       </div>
 
       {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}

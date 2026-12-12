@@ -19,6 +19,18 @@ export function isFilterCompatible(filter: SubscriptionFilter, sessionKey: numbe
   return filter.sessionKey == null || filter.sessionKey === sessionKey;
 }
 
+export type SubscriptionMatchStatus = 'inactive' | 'active-matching' | 'active-not-matching';
+
+/** 订阅在当前回放场次下的状态：未激活 / 激活且匹配 / 激活但不匹配。 */
+export function subscriptionMatchStatus(
+  filter: SubscriptionFilter,
+  active: boolean,
+  sessionKey: number | null,
+): SubscriptionMatchStatus {
+  if (!active) return 'inactive';
+  return isFilterCompatible(filter, sessionKey) ? 'active-matching' : 'active-not-matching';
+}
+
 export function deriveDisplayDriver(filters: SubscriptionFilter[]): number | null {
   for (const filter of filters) {
     if (filter.eventTypes.includes('telemetry') && filter.driverNumber != null) {
