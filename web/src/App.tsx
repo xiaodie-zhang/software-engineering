@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, auth } from './api';
 import { Layout, type View } from './components/Layout';
+import { useI18n } from './i18n';
 import type { Role } from './types';
 import { Login } from './views/Login';
 import { Live } from './views/Live';
@@ -18,6 +19,7 @@ export interface User {
 }
 
 export default function App() {
+  const { t } = useI18n();
   const [token, setToken] = useState<string | null>(auth.token);
   const [user, setUser] = useState<User | null>(null);
   const [view, setView] = useState<View>('live');
@@ -48,7 +50,7 @@ export default function App() {
   if (token && !user) {
     return (
       <div className="auth-wrap">
-        <span className="hint-note">加载中…</span>
+        <span className="hint-note">{t('common.loading')}</span>
       </div>
     );
   }

@@ -57,6 +57,10 @@ input, select, textarea { font-family: inherit; }
 }
 .topbar .brand { font-weight: 700; letter-spacing: 0.02em; }
 .topbar .brand .red { color: var(--red-bright); }
+.red { color: var(--red-bright); }
+.lang-switch { display: flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.lang-switch .lang-btn { background: none; border: none; color: var(--text-dim); padding: 4px 8px; font-size: 12px; }
+.lang-switch .lang-btn.on { background: var(--bg-panel); color: var(--text); }
 .topbar .sep { color: var(--text-faint); }
 .topbar .status { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-dim); }
 .topbar .user { color: var(--text); }

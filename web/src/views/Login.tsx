@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { api } from '../api';
-import { ROLE_LABEL, type Role } from '../types';
+import { Brand } from '../components/Brand';
+import { LangSwitch } from '../components/LangSwitch';
+import { useI18n } from '../i18n';
+import type { Role } from '../types';
 
 export function Login(props: {
   onLogin: (token: string, user: { id: string; username: string; display_name: string | null; email: string | null; role: Role }) => void;
   onGuest?: () => void;
 }) {
+  const { t } = useI18n();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -25,7 +29,7 @@ export function Login(props: {
       );
       props.onLogin(r.token, r.user);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '请求失败');
+      setError(err instanceof Error ? err.message : t('common.requestFailed'));
     } finally {
       setBusy(false);
     }
@@ -34,46 +38,51 @@ export function Login(props: {
   return (
     <div className="auth-wrap">
       <form className="auth-card" onSubmit={submit}>
-        <h1>F1 Live Data</h1>
-        <p className="sub">赛车实时数据平台 · 登录后订阅你关心的车手与数据类型</p>
+        <h1>
+          <Brand />
+        </h1>
+        <p className="sub">{t('login.subtitle')}</p>
         <div className="field">
-          <label>用户名</label>
+          <label>{t('login.username')}</label>
           <input value={username} onChange={(e) => setUsername(e.target.value)} autoFocus required />
         </div>
         <div className="field">
-          <label>密码</label>
+          <label>{t('login.password')}</label>
           <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
         </div>
         {mode === 'register' && (
           <div className="field">
-            <label>账号类型</label>
+            <label>{t('login.accountType')}</label>
             <div className="chip-row">
               {(['fan', 'developer'] as Role[]).map((r) => (
                 <button type="button" key={r} className={`chip ${role === r ? 'on' : ''}`} onClick={() => setRole(r)}>
-                  {ROLE_LABEL[r]}
+                  {t(r === 'developer' ? 'role.developer' : 'role.fan')}
                 </button>
               ))}
             </div>
-            <span className="hint">{role === 'developer' ? '开发者可生成 API Key，通过 API / WebSocket 访问数据。' : '普通用户通过 GUI 使用平台。'}</span>
+            <span className="hint">{t(role === 'developer' ? 'login.hintDeveloper' : 'login.hintFan')}</span>
           </div>
         )}
         {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
         <button className="btn primary" style={{ width: '100%', justifyContent: 'center' }} disabled={busy}>
-          {mode === 'login' ? '登录' : '注册'}
+          {t(mode === 'login' ? 'login.login' : 'login.register')}
         </button>
         <div className="auth-switch">
-          {mode === 'login' ? '还没有账号？' : '已有账号？'}
+          {t(mode === 'login' ? 'login.noAccount' : 'login.hasAccount')}
           <button type="button" onClick={() => setMode(mode === 'login' ? 'register' : 'login')}>
-            {mode === 'login' ? '注册' : '登录'}
+            {t(mode === 'login' ? 'login.register' : 'login.login')}
           </button>
         </div>
         {props.onGuest && (
           <div className="auth-switch">
             <button type="button" onClick={props.onGuest}>
-              以游客身份浏览
+              {t('login.guestBrowse')}
             </button>
           </div>
         )}
+        <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center' }}>
+          <LangSwitch />
+        </div>
       </form>
     </div>
   );
