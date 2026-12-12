@@ -11,4 +11,11 @@ describe('localizeServerError', () => {
     expect(localizeServerError('SOMETHING_NEW', '服务端原文', 'en')).toBe('服务端原文');
     expect(localizeServerError(undefined, '服务端原文', 'en')).toBe('服务端原文');
   });
+
+  it('新增的认证错误码在中/英下翻译', () => {
+    expect(localizeServerError('EMAIL_TAKEN', 'x', 'zh')).toBe('该邮箱已被注册');
+    expect(localizeServerError('EMAIL_TAKEN', 'x', 'en')).toBe('This email is already registered');
+    expect(localizeServerError('EMAIL_INVALID', 'x', 'en')).toBe('Invalid email address');
+    expect(localizeServerError('PASSWORD_TOO_WEAK', 'x', 'en')).toContain('at least 8 characters');
+  });
 });
