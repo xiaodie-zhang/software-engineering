@@ -14,7 +14,7 @@ export const auth = {
 
 export async function api<T = unknown>(path: string, opts: RequestInit = {}): Promise<T> {
   const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
+    ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
     ...(auth.token ? { Authorization: `Bearer ${auth.token}` } : {}),
     ...((opts.headers as Record<string, string>) ?? {}),
   };

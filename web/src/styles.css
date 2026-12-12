@@ -226,7 +226,7 @@ input, select, textarea { font-family: inherit; }
 }
 .section-title { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; margin-bottom: 10px; }
 .sub-rule { display: block; margin-top: 2px; font-size: 11.5px; color: var(--text-faint); }
-.status-toggle { background: none; border: none; padding: 0; font-size: 13px; font-weight: 500; text-align: left; }
+.status-toggle { background: none; border: none; padding: 0; font-size: 13px; font-weight: 500; text-align: left; white-space: nowrap; }
 .status-toggle:hover { text-decoration: underline; }
 .status-toggle:disabled { cursor: default; opacity: 0.6; }
 .status-inactive { color: var(--text-faint); }

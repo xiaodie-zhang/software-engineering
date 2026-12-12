@@ -84,12 +84,14 @@ export function Live() {
   const clientRef = useRef<LiveClient | null>(null);
   const subsRef = useRef<Subscription[]>([]);
   const activeSubsRef = useRef<ActiveSub[]>([]);
+  const selectedSessionRef = useRef<number | null>(null);
   const pendingRef = useRef<Set<string>>(new Set());
   const tRef = useRef(t);
   const [, setTick] = useState(0);
 
   useEffect(() => { subsRef.current = subs; }, [subs]);
   useEffect(() => { activeSubsRef.current = activeSubs; }, [activeSubs]);
+  useEffect(() => { selectedSessionRef.current = selectedSession; }, [selectedSession]);
   useEffect(() => { tRef.current = t; }, [t]);
 
   // 拉取 sessions
@@ -97,7 +99,10 @@ export function Live() {
     api<{ sessions: Session[] }>('/sessions')
       .then((r) => {
         setSessions(r.sessions);
-        if (r.sessions.length > 0) setSelectedSession(r.sessions[0].session_key);
+        if (r.sessions.length > 0) {
+          setSelectedSession(r.sessions[0].session_key);
+          selectedSessionRef.current = r.sessions[0].session_key;
+        }
       })
       .catch((e) => setError(e.message));
   }, []);
@@ -172,6 +177,7 @@ export function Live() {
   }
 
   function onEvent(ev: RaceEvent) {
+    if (ev.sessionKey !== selectedSessionRef.current) return;
     switch (ev.type) {
       case 'telemetry': {
         const d = ev.data;
@@ -285,15 +291,17 @@ export function Live() {
               <div className="field" style={{ flex: 1, marginBottom: 0, minWidth: 220 }}>
                 <label>{t('live.session')}</label>
                 <select value={selectedSession ?? ''} onChange={(e) => {
-                  setSelectedSession(Number(e.target.value));
-                  clientRef.current?.clear();
+                  const next = Number(e.target.value);
+                  if (next === selectedSession) return;
+                  selectedSessionRef.current = next;
+                  setSelectedSession(next);
                   bufRef.current = [];
                   seqRef.current = 0;
                   setPositions(new Map());
                   setFeed([]);
                   setWeather(null);
-                  pendingRef.current.clear();
-                  setPendingIds([]);
+                  setReplay({ running: false, emitted: 0 });
+                  if (replay.running) void stopReplay();
                 }}>
                   {sessions.map((s) => (
                     <option key={s.session_key} value={s.session_key}>
