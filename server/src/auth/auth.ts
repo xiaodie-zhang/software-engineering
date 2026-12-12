@@ -5,6 +5,17 @@ import type { IncomingHttpHeaders } from 'node:http';
 import type { DatabaseSync } from 'node:sqlite';
 import { config } from '../config.js';
 
+/** 密码策略：8–128 位，至少各含 1 个大写、小写字母和数字。 */
+export function isStrongPassword(password: string): boolean {
+  return (
+    password.length >= 8 &&
+    password.length <= 128 &&
+    /[a-z]/.test(password) &&
+    /[A-Z]/.test(password) &&
+    /[0-9]/.test(password)
+  );
+}
+
 export function hashPassword(password: string): Promise<string> {
   return bcrypt.hash(password, 10);
 }
