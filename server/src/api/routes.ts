@@ -6,7 +6,7 @@ import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
 import type { EventBus } from '../bus/eventBus.js';
 import type { ReplayEngine } from '../replay/replayEngine.js';
-import { authenticate, generateApiKey, hashApiKey, hashPassword, signToken, verifyPassword } from '../auth/auth.js';
+import { authenticate, generateApiKey, hashApiKey, hashPassword, isStrongPassword, signToken, verifyPassword } from '../auth/auth.js';
 import * as q from '../db/queries.js';
 import { decideRateLimit } from './publicRateLimit.js';
 import type { EventType } from '../domain/types.js';
@@ -26,9 +26,13 @@ const filterSchema = z.object({
   meetingKey: z.number().int().optional(),
   driverNumber: z.number().int().optional(),
 });
+const emailSchema = z.preprocess(
+  (value) => (typeof value === 'string' ? value.trim().toLowerCase() : value),
+  z.string().email().max(128),
+);
 const registerSchema = z.object({
-  username: z.string().min(1).max(64),
-  password: z.string().min(4),
+  email: emailSchema,
+  password: z.string().min(1).max(128),
   role: z.enum(['fan', 'developer']).default('fan'),
 });
 const loginSchema = z.object({ username: z.string().min(1), password: z.string().min(1) });
@@ -102,14 +106,25 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   // ---- 账户 ----
   app.post('/api/auth/register', async (req, reply) => {
     const body = registerSchema.safeParse(req.body);
-    if (!body.success) return fail(reply, 400, 'INVALID_REGISTER', '用户名或密码不符合要求');
-    const { username, password, role } = body.data;
-    const exists = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
-    if (exists) return fail(reply, 409, 'USERNAME_TAKEN', '用户名已存在');
+    if (!body.success) {
+      const emailIssue = body.error.issues.some((issue) => issue.path[0] === 'email');
+      return emailIssue
+        ? fail(reply, 400, 'EMAIL_INVALID', '邮箱格式不正确')
+        : fail(reply, 400, 'INVALID_REGISTER', '注册信息不符合要求');
+    }
+    const { email, password, role } = body.data;
+    if (!isStrongPassword(password)) {
+      return fail(reply, 400, 'PASSWORD_TOO_WEAK', '密码需至少 8 位并包含大写字母、小写字母和数字');
+    }
+    const taken = db.prepare('SELECT id FROM users WHERE email = ? OR lower(username) = ?').get(email, email);
+    if (taken) return fail(reply, 409, 'EMAIL_TAKEN', '该邮箱已被注册');
+
     const id = uid();
     const hash = await hashPassword(password);
-    db.prepare('INSERT INTO users (id, username, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)').run(id, username, hash, role, Date.now());
-    return { token: signToken(id), user: { id, username, display_name: null, email: null, role } };
+    db.prepare(
+      'INSERT INTO users (id, username, password_hash, role, email, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    ).run(id, email, hash, role, email, Date.now());
+    return { token: signToken(id), user: { id, username: email, display_name: null, email, role } };
   });
 
   app.post('/api/auth/login', async (req, reply) => {
