@@ -185,11 +185,99 @@ table.data tr:hover td { background: var(--bg-elevated); }
 
 /* ============ Auth ============ */
 .auth-wrap { display: grid; place-items: center; height: 100vh; background: var(--bg); }
+
+/* Login hero: full-bleed night race photo + glass panel */
+.auth-hero {
+  height: auto;
+  min-height: 100dvh;
+  place-items: center end;
+  padding: clamp(18px, 4vw, 64px);
+  background:
+    linear-gradient(100deg, rgba(5, 8, 12, 0.18) 0%, rgba(5, 8, 12, 0.1) 38%, rgba(5, 8, 12, 0.72) 70%, rgba(5, 8, 12, 0.9) 100%),
+    linear-gradient(180deg, rgba(5, 8, 12, 0.5) 0%, rgba(5, 8, 12, 0.05) 32%, rgba(5, 8, 12, 0.72) 100%),
+    url('/login-hero.jpg') center 45% / cover no-repeat,
+    var(--bg);
+}
+.auth-hero .auth-card {
+  position: relative;
+  width: min(400px, 100%);
+  padding: 34px 34px 30px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 18px;
+  background: linear-gradient(150deg, rgba(26, 33, 46, 0.62), rgba(8, 11, 17, 0.55));
+  backdrop-filter: blur(26px) saturate(150%);
+  -webkit-backdrop-filter: blur(26px) saturate(150%);
+  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  overflow: hidden;
+}
+.auth-hero .auth-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(120% 65% at 18% 0%, rgba(255, 255, 255, 0.13), transparent 62%);
+  pointer-events: none;
+}
+.auth-hero .auth-card > * { position: relative; }
+.auth-hero .auth-card h1 { font-size: 27px; letter-spacing: -0.01em; }
+.auth-hero .auth-card .sub { color: rgba(232, 234, 238, 0.66); }
+.auth-hero .field label { color: rgba(232, 234, 238, 0.72); }
+.auth-hero .field input {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+.auth-hero .field input::placeholder { color: rgba(232, 234, 238, 0.34); }
+.auth-hero .field input:focus {
+  border-color: rgba(255, 46, 31, 0.9);
+  box-shadow: 0 0 0 3px rgba(225, 6, 0, 0.16);
+}
+.auth-hero .field .hint { color: rgba(232, 234, 238, 0.46); }
+.auth-hero input:-webkit-autofill,
+.auth-hero input:-webkit-autofill:hover,
+.auth-hero input:-webkit-autofill:focus {
+  -webkit-text-fill-color: #fff;
+  transition: background-color 9999s ease-out;
+  box-shadow: 0 0 0 1000px rgba(20, 26, 36, 0.92) inset;
+}
+.auth-hero .chip {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: rgba(232, 234, 238, 0.7);
+}
+.auth-hero .chip.on {
+  color: #fff;
+  border-color: rgba(255, 46, 31, 0.9);
+  background: rgba(225, 6, 0, 0.16);
+}
+.auth-hero .lang-switch { border-color: rgba(255, 255, 255, 0.14); }
+.auth-hero .lang-switch .lang-btn { color: rgba(232, 234, 238, 0.55); }
+.auth-hero .lang-switch .lang-btn.on { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.auth-hero .btn.primary { box-shadow: 0 10px 28px rgba(225, 6, 0, 0.34); }
+.auth-hero .auth-switch { color: rgba(232, 234, 238, 0.58); }
+.auth-hero .auth-switch button { color: #8cc8ff; }
+.auth-hero .auth-switch button:hover { color: #b8dcff; }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .auth-hero .auth-card { background: rgba(12, 16, 23, 0.94); }
+}
+
+@media (max-width: 760px) {
+  .auth-hero {
+    place-items: center;
+    padding: 16px;
+    background:
+      linear-gradient(180deg, rgba(5, 8, 12, 0.45) 0%, rgba(5, 8, 12, 0.78) 100%),
+      url('/login-hero.jpg') 58% 35% / cover no-repeat,
+      var(--bg);
+  }
+  .auth-hero .auth-card { width: min(420px, 100%); padding: 28px 24px 24px; border-radius: 16px; }
+}
+
 .auth-card { width: min(400px, 90vw); padding: 34px; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; }
 .auth-card h1 { margin: 0 0 4px; font-size: 24px; }
 .auth-card .sub { color: var(--text-dim); margin: 0 0 26px; font-size: 14px; }
 .auth-switch { font-size: 13px; color: var(--text-dim); text-align: center; margin-top: 18px; }
-.auth-switch button { background: none; border: none; color: var(--blue); font-size: 13px; padding: 0; }
+.auth-switch button { background: none; border: none; color: var(--blue); font-size: 13px; padding: 0; margin-left: 4px; }
 
 /* ============ Misc ============ */
 .muted { color: var(--text-dim); }

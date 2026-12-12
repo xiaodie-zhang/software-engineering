@@ -36,7 +36,7 @@ export function Login(props: {
   }
 
   return (
-    <div className="auth-wrap">
+    <div className="auth-wrap auth-hero">
       <form className="auth-card" onSubmit={submit}>
         <h1>
           <Brand />
