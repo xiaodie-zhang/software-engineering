@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { Brand } from '../components/Brand';
 import { LangSwitch } from '../components/LangSwitch';
+import { ThemeSwitch } from '../components/ThemeSwitch';
 import { useI18n } from '../i18n';
 import type { Role } from '../types';
 
@@ -95,8 +96,9 @@ export function Login(props: {
             </button>
           </div>
         )}
-        <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center' }}>
+        <div className="auth-prefs">
           <LangSwitch />
+          <ThemeSwitch />
         </div>
       </form>
     </div>

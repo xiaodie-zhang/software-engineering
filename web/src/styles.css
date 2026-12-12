@@ -61,6 +61,11 @@ input, select, textarea { font-family: inherit; }
 .lang-switch { display: flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
 .lang-switch .lang-btn { background: none; border: none; color: var(--text-dim); padding: 4px 8px; font-size: 12px; }
 .lang-switch .lang-btn.on { background: var(--bg-panel); color: var(--text); }
+.theme-switch { display: flex; border: 1px solid var(--border); border-radius: var(--radius-sm); overflow: hidden; }
+.theme-switch .theme-btn { background: none; border: none; color: var(--text-dim); padding: 3px 9px; font-size: 13px; line-height: 1.4; }
+.theme-switch .theme-btn.on { background: var(--bg-panel); color: var(--text); }
+.theme-switch .theme-btn:hover { color: var(--text); }
+.auth-prefs { margin-top: 10px; display: flex; justify-content: center; align-items: center; gap: 8px; }
 .topbar .sep { color: var(--text-faint); }
 .topbar .status { margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--text-dim); }
 .topbar .user { color: var(--text); }
@@ -252,6 +257,9 @@ table.data tr:hover td { background: var(--bg-elevated); }
 .auth-hero .lang-switch { border-color: rgba(255, 255, 255, 0.14); }
 .auth-hero .lang-switch .lang-btn { color: rgba(232, 234, 238, 0.55); }
 .auth-hero .lang-switch .lang-btn.on { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.auth-hero .theme-switch { border-color: rgba(255, 255, 255, 0.14); }
+.auth-hero .theme-btn { color: rgba(232, 234, 238, 0.55); }
+.auth-hero .theme-btn.on { background: rgba(255, 255, 255, 0.12); color: #fff; }
 .auth-hero .btn.primary { box-shadow: 0 10px 28px rgba(225, 6, 0, 0.34); }
 .auth-hero .auth-switch { color: rgba(232, 234, 238, 0.58); }
 .auth-hero .auth-switch button { color: #8cc8ff; }

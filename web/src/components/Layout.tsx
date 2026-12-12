@@ -4,6 +4,7 @@ import type { MessageKey } from '../i18n/messages';
 import type { Role } from '../types';
 import { Brand } from './Brand';
 import { LangSwitch } from './LangSwitch';
+import { ThemeSwitch } from './ThemeSwitch';
 
 export type View = 'live' | 'subscriptions' | 'history' | 'developers' | 'profile';
 
@@ -47,6 +48,7 @@ export function Layout(props: {
           {t('app.tagline')}
         </span>
         <div className="status">
+          <ThemeSwitch />
           <LangSwitch />
           {props.user ? (
             <>
