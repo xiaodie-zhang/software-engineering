@@ -1,6 +1,7 @@
 import Fastify from 'fastify';
 import { DatabaseSync } from 'node:sqlite';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { hashPassword } from '../auth/auth.js';
 import { EventBus } from '../bus/eventBus.js';
 import { ReplayEngine } from '../replay/replayEngine.js';
 import { registerRoutes, type AppContext } from './routes.js';
@@ -88,5 +89,58 @@ describe('email registration', () => {
       expect(res.statusCode).toBe(400);
       expect(res.json().code).toBe('EMAIL_INVALID');
     }
+  });
+});
+
+describe('login by email or legacy username', () => {
+  let app: ReturnType<typeof makeApp>['app'];
+  let db: ReturnType<typeof makeApp>['db'];
+
+  beforeEach(async () => {
+    ({ app, db } = makeApp());
+    await app.ready();
+  });
+
+  it('用邮箱登录（大小写不敏感）', async () => {
+    await app.inject({
+      method: 'POST', url: '/api/auth/register',
+      payload: { email: 'racer@example.com', password: 'Race2024' },
+    });
+
+    const res = await app.inject({
+      method: 'POST', url: '/api/auth/login',
+      payload: { username: 'RACER@EXAMPLE.COM', password: 'Race2024' },
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json().user.email).toBe('racer@example.com');
+  });
+
+  it('历史用户名账号仍可用用户名登录（密码不回溯校验）', async () => {
+    db.prepare(
+      'INSERT INTO users (id, username, password_hash, created_at) VALUES (?, ?, ?, ?)',
+    ).run('legacy', 'demo', await hashPassword('demo1234'), Date.now());
+
+    const res = await app.inject({
+      method: 'POST', url: '/api/auth/login',
+      payload: { username: 'demo', password: 'demo1234' },
+    });
+
+    expect(res.statusCode).toBe(200);
+  });
+
+  it('密码错误返回 INVALID_CREDENTIALS', async () => {
+    await app.inject({
+      method: 'POST', url: '/api/auth/register',
+      payload: { email: 'racer@example.com', password: 'Race2024' },
+    });
+
+    const res = await app.inject({
+      method: 'POST', url: '/api/auth/login',
+      payload: { username: 'racer@example.com', password: 'wrong' },
+    });
+
+    expect(res.statusCode).toBe(401);
+    expect(res.json().code).toBe('INVALID_CREDENTIALS');
   });
 });

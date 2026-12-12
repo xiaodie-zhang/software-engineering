@@ -130,7 +130,10 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.post('/api/auth/login', async (req, reply) => {
     const body = loginSchema.safeParse(req.body);
     if (!body.success) return fail(reply, 400, 'LOGIN_PARAMS_INVALID', '参数缺失');
-    const row = db.prepare('SELECT id, username, password_hash FROM users WHERE username = ?').get(body.data.username) as
+    const identifier = body.data.username.trim();
+    const row = db
+      .prepare('SELECT id, username, password_hash FROM users WHERE username = ? OR email = ?')
+      .get(identifier, identifier.toLowerCase()) as
       | { id: string; username: string; password_hash: string }
       | undefined;
     if (!row || !(await verifyPassword(body.data.password, row.password_hash))) {
