@@ -4,6 +4,7 @@ import { ROLE_LABEL, type Role } from '../types';
 
 export function Login(props: {
   onLogin: (token: string, user: { id: string; username: string; display_name: string | null; email: string | null; role: Role }) => void;
+  onGuest?: () => void;
 }) {
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const [username, setUsername] = useState('');
@@ -66,6 +67,13 @@ export function Login(props: {
             {mode === 'login' ? '注册' : '登录'}
           </button>
         </div>
+        {props.onGuest && (
+          <div className="auth-switch">
+            <button type="button" onClick={props.onGuest}>
+              以游客身份浏览
+            </button>
+          </div>
+        )}
       </form>
     </div>
   );

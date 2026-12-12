@@ -191,6 +191,22 @@ table.data tr:hover td { background: var(--bg-elevated); }
 .mono { font-family: var(--mono); }
 .error { color: var(--red-bright); font-size: 13px; }
 .hint-note { color: var(--text-faint); font-size: 12.5px; }
+
+.guest-banner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+  color: var(--text-dim);
+  font-size: 13px;
+}
+.guest-banner .btn {
+  margin-left: auto;
+}
 .divider { height: 1px; background: var(--border); margin: 18px 0; }
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip {

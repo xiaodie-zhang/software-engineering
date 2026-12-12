@@ -21,6 +21,7 @@ export default function App() {
   const [token, setToken] = useState<string | null>(auth.token);
   const [user, setUser] = useState<User | null>(null);
   const [view, setView] = useState<View>('live');
+  const [showAuth, setShowAuth] = useState(false);
 
   const refreshUser = useCallback(() => {
     api<{ user: User }>('/auth/me')
@@ -44,9 +45,44 @@ export default function App() {
     setToken(null);
   };
 
-  if (!token || !user) {
-    return <Login onLogin={(t, u) => { auth.token = t; setToken(t); setUser(u); }} />;
+  if (token && !user) {
+    return (
+      <div className="auth-wrap">
+        <span className="hint-note">加载中…</span>
+      </div>
+    );
   }
+
+  if (!token) {
+    if (showAuth) {
+      return (
+        <Login
+          onLogin={(t, u) => {
+            auth.token = t;
+            setToken(t);
+            setUser(u);
+            setShowAuth(false);
+            setView('history');
+          }}
+          onGuest={() => setShowAuth(false)}
+        />
+      );
+    }
+    return (
+      <Layout
+        user={null}
+        view="history"
+        onNav={() => {}}
+        onLogout={() => {}}
+        onLogin={() => setShowAuth(true)}
+      >
+        <History />
+      </Layout>
+    );
+  }
+
+  // 到这里 token 与 user 都必然存在（上面两个分支已返回）
+  if (!user) return null;
 
   return (
     <Layout user={user} view={view} onNav={setView} onLogout={logout}>

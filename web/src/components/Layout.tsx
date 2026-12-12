@@ -23,10 +23,13 @@ export function Layout(props: {
   view: View;
   onNav: (v: View) => void;
   onLogout: () => void;
+  onLogin?: () => void;
   children: ReactNode;
 }) {
   const role = props.user?.role ?? 'fan';
-  const items = NAV.filter((n) => !n.developerOnly || role === 'developer');
+  const items = props.user
+    ? NAV.filter((n) => !n.developerOnly || role === 'developer')
+    : NAV.filter((n) => n.key === 'history');
 
   return (
     <div className="shell">
@@ -39,11 +42,22 @@ export function Layout(props: {
           实时数据平台
         </span>
         <div className="status">
-          <span className={`badge ${role === 'developer' ? 'purple' : 'cyan'}`}>{ROLE_LABEL[role]}</span>
-          <span className="user">{props.user?.username}</span>
-          <button className="logout" onClick={props.onLogout}>
-            退出
-          </button>
+          {props.user ? (
+            <>
+              <span className={`badge ${role === 'developer' ? 'purple' : 'cyan'}`}>{ROLE_LABEL[role]}</span>
+              <span className="user">{props.user.username}</span>
+              <button className="logout" onClick={props.onLogout}>
+                退出
+              </button>
+            </>
+          ) : (
+            <>
+              <span className="badge">游客</span>
+              <button className="logout" onClick={props.onLogin}>
+                登录 / 注册
+              </button>
+            </>
+          )}
         </div>
       </div>
       <nav className="rail">
@@ -65,7 +79,17 @@ export function Layout(props: {
           历史数据 2023 起
         </div>
       </nav>
-      <main className="main">{props.children}</main>
+      <main className="main">
+        {!props.user && (
+          <div className="guest-banner">
+            <span>游客模式 · 正在浏览历史数据；登录后可观看实时回放、创建订阅。</span>
+            <button className="btn sm" onClick={props.onLogin}>
+              登录 / 注册
+            </button>
+          </div>
+        )}
+        {props.children}
+      </main>
     </div>
   );
 }
