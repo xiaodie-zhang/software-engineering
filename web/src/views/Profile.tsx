@@ -90,7 +90,14 @@ export function Profile(props: { user: User; refreshUser: () => void; onLogout: 
             </div>
             <div className="field">
               <label>{t('profile.email')}</label>
-              <input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" />
+              <input
+                type="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
+              />
+              <span className="hint">{t('profile.emailHint')}</span>
             </div>
             <button className="btn primary" disabled={busy}>{t('profile.saveProfile')}</button>
           </form>
@@ -105,7 +112,15 @@ export function Profile(props: { user: User; refreshUser: () => void; onLogout: 
             </div>
             <div className="field">
               <label>{t('profile.newPassword')}</label>
-              <input type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required minLength={4} />
+              <input
+                type="password"
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                required
+                minLength={8}
+              />
+              <span className="hint">{t('profile.passwordHint')}</span>
             </div>
             <button className="btn" disabled={busy}>{t('profile.changePasswordButton')}</button>
           </form>
