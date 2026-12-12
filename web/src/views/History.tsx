@@ -20,12 +20,12 @@ import { seriesColor } from '../viz';
 interface WeatherRow { ts: number; air_temperature: number; track_temperature: number; humidity: number; wind_speed: number; rainfall: number; }
 interface RaceEventRow { ts: number; category: string; flag: string; message: string; driver_number: number | null; lap_number: number | null; }
 
-function TooltipBox({ active, payload, label, unit }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: number; unit?: string }) {
+function TooltipBox({ active, payload, label, unit, showLabel = true }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: number; unit?: string; showLabel?: boolean }) {
   const { t } = useI18n();
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div style={{ background: '#151920', border: '1px solid #333b48', borderRadius: 6, padding: '8px 11px', fontSize: 12.5 }}>
-      <div className="mono" style={{ color: '#9aa1ac', marginBottom: 4 }}>{t('history.lapTooltip', { n: label ?? '' })}</div>
+    <div className="chart-tooltip">
+      {showLabel && <div className="chart-tooltip-label">{t('history.lapTooltip', { n: label ?? '' })}</div>}
       {payload.map((p) => (
         <div key={p.name} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <span style={{ width: 8, height: 8, borderRadius: 2, background: p.color }} />
@@ -162,9 +162,9 @@ export function History() {
           <div style={{ height: 280 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={lapCompareData} margin={{ top: 8, right: 12, bottom: 0, left: -10 }}>
-                <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
-                <XAxis dataKey="lap" tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: t('history.lapAxis'), fill: '#5f6773', fontSize: 11, position: 'insideBottomRight', dy: 10 }} />
-                <YAxis tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis dataKey="lap" tick={{ fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: t('history.lapAxis'), fontSize: 11, position: 'insideBottomRight', dy: 10 }} />
+                <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip content={<TooltipBox unit="s" />} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 {shownDrivers.map((dn, i) => (
@@ -181,20 +181,20 @@ export function History() {
           <div className="panel-head">{t('history.singleLap')}</div>
           <div className="panel-body">
             <div className="row" style={{ marginBottom: 10 }}>
-              <select value={lapDriver ?? ''} onChange={(e) => setLapDriver(Number(e.target.value))} style={{ background: '#0e1116', border: '1px solid #232933', color: '#e8eaee', padding: '7px 10px', borderRadius: 4 }}>
+              <select className="select" value={lapDriver ?? ''} onChange={(e) => setLapDriver(Number(e.target.value))}>
                 {drivers.map((d) => <option key={d.driver_number} value={d.driver_number}>#{d.driver_number} {d.name_acronym}</option>)}
               </select>
-              <select value={lapNumber} onChange={(e) => setLapNumber(Number(e.target.value))} style={{ background: '#0e1116', border: '1px solid #232933', color: '#e8eaee', padding: '7px 10px', borderRadius: 4 }}>
+              <select className="select" value={lapNumber} onChange={(e) => setLapNumber(Number(e.target.value))}>
                 {Array.from({ length: maxLap }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{t('history.lapOption', { n })}</option>)}
               </select>
             </div>
             <div style={{ height: 220 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={telemetry} margin={{ top: 8, right: 10, bottom: 0, left: -10 }}>
-                  <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                  <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="i" tick={false} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <Tooltip />
+                  <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <Tooltip content={<TooltipBox unit=" km/h" showLabel={false} />} />
                   <Line type="monotone" dataKey="speed" name="Speed" stroke="#ff2e1f" dot={false} strokeWidth={1.6} />
                 </LineChart>
               </ResponsiveContainer>
@@ -208,10 +208,10 @@ export function History() {
             <div style={{ height: 250 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={weatherData} margin={{ top: 8, right: 12, bottom: 0, left: -10 }}>
-                  <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                  <CartesianGrid strokeDasharray="3 3" />
                   <XAxis dataKey="t" tick={false} axisLine={false} tickLine={false} />
-                  <YAxis tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} />
-                  <Tooltip />
+                  <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
+                  <Tooltip content={<TooltipBox showLabel={false} />} />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
                   <Line type="monotone" dataKey="track" name={t('history.trackTemp')} stroke="#d95926" dot={false} strokeWidth={1.6} />
                   <Line type="monotone" dataKey="air" name={t('history.airTemp')} stroke="#3987e5" dot={false} strokeWidth={1.6} />

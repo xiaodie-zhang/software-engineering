@@ -52,7 +52,7 @@ function fmtClock(ts: number): string {
 function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: number }) {
   if (!active || !payload || payload.length === 0) return null;
   return (
-    <div style={{ background: '#151920', border: '1px solid #333b48', borderRadius: 6, padding: '8px 11px', fontSize: 12.5 }}>
+    <div className="chart-tooltip">
       {payload.map((p) => (
         <div key={p.name} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <span style={{ width: 8, height: 8, borderRadius: 2, background: p.color }} />
@@ -386,9 +386,9 @@ export function Live() {
           <div className="panel-body" style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={viewData} margin={{ top: 8, right: 10, bottom: 0, left: -18 }}>
-                <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="i" tick={false} axisLine={false} tickLine={false} />
-                <YAxis tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip content={<ChartTooltip />} />
                 <Line type="monotone" dataKey="speed" name="Speed" stroke={SPEED_COLOR} dot={false} isAnimationActive={false} strokeWidth={2} />
               </LineChart>
@@ -400,9 +400,9 @@ export function Live() {
           <div className="panel-body" style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={viewData} margin={{ top: 8, right: 10, bottom: 0, left: -18 }}>
-                <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
+                <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="i" tick={false} axisLine={false} tickLine={false} />
-                <YAxis domain={[0, 100]} tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} />
+                <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip content={<ChartTooltip />} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
                 <Line type="monotone" dataKey="throttle" name="Throttle" stroke={THROTTLE_COLOR} dot={false} isAnimationActive={false} strokeWidth={1.5} />

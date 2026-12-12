@@ -28,7 +28,7 @@ export function LapTrackMap({ points, title }: { points: TrackPoint[]; title: st
               strokeLinecap="round"
             />
             <circle cx={geo.start.x} cy={geo.start.y} r={6} fill="#00c853" />
-            <text x={geo.start.x + 10} y={geo.start.y - 10} fill="#9aa1ac" fontSize={12}>
+            <text x={geo.start.x + 10} y={geo.start.y - 10} className="track-label">
               {t('common.startFinish')}
             </text>
           </svg>
