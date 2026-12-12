@@ -8,6 +8,7 @@ import type { EventBus } from '../bus/eventBus.js';
 import type { ReplayEngine } from '../replay/replayEngine.js';
 import { authenticate, generateApiKey, hashApiKey, hashPassword, signToken, verifyPassword } from '../auth/auth.js';
 import * as q from '../db/queries.js';
+import { decideRateLimit } from './publicRateLimit.js';
 import type { EventType } from '../domain/types.js';
 
 export interface AppContext {
@@ -54,6 +55,29 @@ interface UserRow {
 
 export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   const { db, replay, broadcast } = ctx;
+
+  // 公开只读的历史数据接口按 IP 限流，防止游客反复拉取大结果集。
+  const PUBLIC_HISTORY_PATH = /^\/api\/(meetings|sessions)(\/|$)/;
+  const PUBLIC_RATE_LIMIT_PER_MINUTE = 120;
+  const publicHitsByIp = new Map<string, number[]>();
+  app.addHook('onRequest', async (req, reply) => {
+    if (req.method !== 'GET') return;
+    const path = req.url.split('?')[0];
+    if (!PUBLIC_HISTORY_PATH.test(path)) return;
+
+    const now = Date.now();
+    const hits = (publicHitsByIp.get(req.ip) ?? []).filter((t) => now - t < 60_000);
+    const decision = decideRateLimit(now, hits, PUBLIC_RATE_LIMIT_PER_MINUTE);
+    if (!decision.allowed) {
+      return reply
+        .code(429)
+        .header('Retry-After', String(Math.ceil(decision.retryAfterMs / 1000)))
+        .send({ error: '请求过于频繁，请稍后再试' });
+    }
+    hits.push(now);
+    if (publicHitsByIp.size > 2048) publicHitsByIp.clear();
+    publicHitsByIp.set(req.ip, hits);
+  });
 
   /** 统一鉴权：JWT 或 API Key 均可。 */
   function auth(req: { headers: IncomingHttpHeaders }): string | null {
@@ -226,20 +250,20 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   });
 
   // ---- 元数据 / 历史查询 ----
+  // 公开只读：游客可访问
   app.get('/api/meetings', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
     return { meetings: q.listMeetings(db) };
   });
 
+  // 公开只读：游客可访问
   app.get('/api/sessions', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
     const { meeting_key } = req.query as { meeting_key?: string };
     const mk = meeting_key ? Number(meeting_key) : undefined;
     return { sessions: q.listSessions(db, mk) };
   });
 
+  // 公开只读：游客可访问
   app.get('/api/sessions/:key', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
     const key = Number((req.params as { key: string }).key);
     const session = q.getSession(db, key);
     if (!session) return reply.code(404).send({ error: 'session 不存在' });
@@ -247,16 +271,16 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
     return { session, drivers };
   });
 
+  // 公开只读：游客可访问
   app.get('/api/sessions/:key/laps', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
     const key = Number((req.params as { key: string }).key);
     const { driver_number } = req.query as { driver_number?: string };
     const dn = driver_number ? Number(driver_number) : undefined;
     return { laps: q.getLaps(db, key, dn) };
   });
 
+  // 公开只读：游客可访问
   app.get('/api/sessions/:key/telemetry', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
     const key = Number((req.params as { key: string }).key);
     const { driver_number, lap_number } = req.query as { driver_number?: string; lap_number?: string };
     const dn = Number(driver_number);
@@ -267,8 +291,8 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
     return { telemetry: rows };
   });
 
+  // 公开只读：游客可访问
   app.get('/api/sessions/:key/location', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
     const key = Number((req.params as { key: string }).key);
     const { driver_number, lap_number } = req.query as { driver_number?: string; lap_number?: string };
     const dn = Number(driver_number);
@@ -279,28 +303,28 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
     return { location: q.getLapLocation(db, key, dn, ln) };
   });
 
+  // 公开只读：游客可访问
   app.get('/api/sessions/:key/weather', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
     const key = Number((req.params as { key: string }).key);
     return { weather: q.getWeather(db, key) };
   });
 
+  // 公开只读：游客可访问
   app.get('/api/sessions/:key/race-control', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
     const key = Number((req.params as { key: string }).key);
     return { events: q.getRaceControl(db, key) };
   });
 
+  // 公开只读：游客可访问
   app.get('/api/sessions/:key/positions', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
     const key = Number((req.params as { key: string }).key);
     const { driver_number } = req.query as { driver_number?: string };
     const dn = driver_number ? Number(driver_number) : undefined;
     return { positions: q.getPositions(db, key, dn) };
   });
 
+  // 公开只读：游客可访问
   app.get('/api/sessions/:key/pits', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
     const key = Number((req.params as { key: string }).key);
     return { pits: q.getPits(db, key) };
   });
