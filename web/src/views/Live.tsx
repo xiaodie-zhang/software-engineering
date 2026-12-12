@@ -11,6 +11,7 @@ import {
 } from 'recharts';
 import { api, auth } from '../api';
 import { useI18n } from '../i18n';
+import { localizeServerError } from '../i18n/localizeError';
 import { deriveDisplayDriver, describeFilter, displayDriverLabel, isFilterCompatible } from '../liveSubscriptions';
 import { LiveClient } from '../ws';
 import type { RaceEvent, Session, Subscription, SubscriptionFilter } from '../types';
@@ -155,7 +156,7 @@ export function Live() {
         setActiveSubs([]);
         break;
       case 'error':
-        setError(m.message as string);
+        setError(localizeServerError(typeof m.code === 'string' ? m.code : undefined, m.message as string));
         pendingRef.current.clear();
         setPendingIds([]);
         break;

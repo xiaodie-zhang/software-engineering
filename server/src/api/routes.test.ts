@@ -47,8 +47,13 @@ describe('public history auth boundary', () => {
   });
 
   it('受保护接口仍然要求登录', async () => {
-    expect((await app.inject({ method: 'GET', url: '/api/subscriptions' })).statusCode).toBe(401);
-    expect((await app.inject({ method: 'POST', url: '/api/replay/start' })).statusCode).toBe(401);
+    const subs = await app.inject({ method: 'GET', url: '/api/subscriptions' });
+    expect(subs.statusCode).toBe(401);
+    expect(subs.json().code).toBe('AUTH_REQUIRED');
+
+    const replay = await app.inject({ method: 'POST', url: '/api/replay/start' });
+    expect(replay.statusCode).toBe(401);
+    expect(replay.json().code).toBe('AUTH_REQUIRED');
   });
 
   it('同一 IP 一分钟内超过 120 次返回 429 + Retry-After', async () => {
@@ -62,5 +67,6 @@ describe('public history auth boundary', () => {
     expect(codes.filter((c) => c === 429)).toHaveLength(10);
     expect(last!.statusCode).toBe(429);
     expect(last!.headers['retry-after']).toBeDefined();
+    expect(last!.json().code).toBe('RATE_LIMITED');
   });
 });

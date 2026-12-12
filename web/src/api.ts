@@ -1,3 +1,5 @@
+import { localizeServerError } from './i18n/localizeError';
+
 const TOKEN_KEY = 'f1_token';
 
 export const auth = {
@@ -19,13 +21,15 @@ export async function api<T = unknown>(path: string, opts: RequestInit = {}): Pr
   const res = await fetch(`/api${path}`, { ...opts, headers });
   if (!res.ok) {
     let msg = `HTTP ${res.status}`;
+    let code: string | undefined;
     try {
       const body = await res.json();
       if (body?.error) msg = body.error;
+      if (typeof body?.code === 'string') code = body.code;
     } catch {
       /* ignore */
     }
-    throw new Error(msg);
+    throw new Error(localizeServerError(code, msg));
   }
   return res.json() as Promise<T>;
 }

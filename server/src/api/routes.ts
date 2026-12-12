@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { WebSocket } from 'ws';
 import { z } from 'zod';
 import type { DatabaseSync } from 'node:sqlite';
@@ -72,12 +72,17 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
       return reply
         .code(429)
         .header('Retry-After', String(Math.ceil(decision.retryAfterMs / 1000)))
-        .send({ error: '请求过于频繁，请稍后再试' });
+        .send({ error: '请求过于频繁，请稍后再试', code: 'RATE_LIMITED' });
     }
     hits.push(now);
     if (publicHitsByIp.size > 2048) publicHitsByIp.clear();
     publicHitsByIp.set(req.ip, hits);
   });
+
+  /** 统一错误响应：保留中文原文作为回退，附带稳定错误码供前端翻译。 */
+  function fail(reply: FastifyReply, status: number, code: string, message: string) {
+    return reply.code(status).send({ error: message, code });
+  }
 
   /** 统一鉴权：JWT 或 API Key 均可。 */
   function auth(req: { headers: IncomingHttpHeaders }): string | null {
@@ -97,10 +102,10 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   // ---- 账户 ----
   app.post('/api/auth/register', async (req, reply) => {
     const body = registerSchema.safeParse(req.body);
-    if (!body.success) return reply.code(400).send({ error: '用户名或密码不符合要求' });
+    if (!body.success) return fail(reply, 400, 'INVALID_REGISTER', '用户名或密码不符合要求');
     const { username, password, role } = body.data;
     const exists = db.prepare('SELECT id FROM users WHERE username = ?').get(username);
-    if (exists) return reply.code(409).send({ error: '用户名已存在' });
+    if (exists) return fail(reply, 409, 'USERNAME_TAKEN', '用户名已存在');
     const id = uid();
     const hash = await hashPassword(password);
     db.prepare('INSERT INTO users (id, username, password_hash, role, created_at) VALUES (?, ?, ?, ?, ?)').run(id, username, hash, role, Date.now());
@@ -109,12 +114,12 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
 
   app.post('/api/auth/login', async (req, reply) => {
     const body = loginSchema.safeParse(req.body);
-    if (!body.success) return reply.code(400).send({ error: '参数缺失' });
+    if (!body.success) return fail(reply, 400, 'LOGIN_PARAMS_INVALID', '参数缺失');
     const row = db.prepare('SELECT id, username, password_hash FROM users WHERE username = ?').get(body.data.username) as
       | { id: string; username: string; password_hash: string }
       | undefined;
     if (!row || !(await verifyPassword(body.data.password, row.password_hash))) {
-      return reply.code(401).send({ error: '用户名或密码错误' });
+      return fail(reply, 401, 'INVALID_CREDENTIALS', '用户名或密码错误');
     }
     const u = getUser(row.id);
     return { token: signToken(row.id), user: u ? publicUser(u) : { id: row.id, username: row.username, display_name: null, email: null, role: 'fan' } };
@@ -122,20 +127,20 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
 
   app.get('/api/auth/me', (req, reply) => {
     const userId = auth(req);
-    if (!userId) return reply.code(401).send({ error: '未认证' });
+    if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     const u = getUser(userId);
-    if (!u) return reply.code(401).send({ error: '用户不存在' });
+    if (!u) return fail(reply, 401, 'USER_NOT_FOUND', '用户不存在');
     return { user: publicUser(u) };
   });
 
   // 更新个人信息（昵称 / 邮箱）
   app.put('/api/auth/me', (req, reply) => {
     const userId = auth(req);
-    if (!userId) return reply.code(401).send({ error: '未认证' });
+    if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     const body = profileSchema.safeParse(req.body ?? {});
-    if (!body.success) return reply.code(400).send({ error: '资料不合法' });
+    if (!body.success) return fail(reply, 400, 'PROFILE_INVALID', '资料不合法');
     const u = getUser(userId);
-    if (!u) return reply.code(401).send({ error: '用户不存在' });
+    if (!u) return fail(reply, 401, 'USER_NOT_FOUND', '用户不存在');
     const display_name = body.data.display_name !== undefined ? body.data.display_name : u.display_name;
     const email = body.data.email !== undefined ? body.data.email : u.email;
     db.prepare('UPDATE users SET display_name = ?, email = ? WHERE id = ?').run(display_name, email, userId);
@@ -145,12 +150,12 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   // 修改密码
   app.put('/api/auth/me/password', async (req, reply) => {
     const userId = auth(req);
-    if (!userId) return reply.code(401).send({ error: '未认证' });
+    if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     const body = passwordSchema.safeParse(req.body ?? {});
-    if (!body.success) return reply.code(400).send({ error: '参数不合法' });
+    if (!body.success) return fail(reply, 400, 'PASSWORD_INVALID', '参数不合法');
     const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(userId) as { password_hash: string } | undefined;
     if (!row || !(await verifyPassword(body.data.old_password, row.password_hash))) {
-      return reply.code(400).send({ error: '原密码错误' });
+      return fail(reply, 400, 'OLD_PASSWORD_WRONG', '原密码错误');
     }
     const hash = await hashPassword(body.data.new_password);
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hash, userId);
@@ -160,7 +165,7 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   // 注销账号（级联删除订阅与 API Key）
   app.delete('/api/auth/me', (req, reply) => {
     const userId = auth(req);
-    if (!userId) return reply.code(401).send({ error: '未认证' });
+    if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     db.exec('BEGIN');
     try {
       db.prepare('DELETE FROM subscriptions WHERE owner_id = ?').run(userId);
@@ -177,16 +182,16 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   // ---- API Key（仅开发者可管理） ----
   app.get('/api/keys', (req, reply) => {
     const userId = auth(req);
-    if (!userId) return reply.code(401).send({ error: '未认证' });
-    if (!isDeveloper(userId)) return reply.code(403).send({ error: '仅开发者可管理 API Key' });
+    if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
+    if (!isDeveloper(userId)) return fail(reply, 403, 'DEVELOPER_ONLY', '仅开发者可管理 API Key');
     const rows = db.prepare('SELECT id, label, created_at FROM api_keys WHERE user_id = ? ORDER BY created_at DESC').all(userId);
     return { keys: rows };
   });
 
   app.post('/api/keys', (req, reply) => {
     const userId = auth(req);
-    if (!userId) return reply.code(401).send({ error: '未认证' });
-    if (!isDeveloper(userId)) return reply.code(403).send({ error: '仅开发者可管理 API Key' });
+    if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
+    if (!isDeveloper(userId)) return fail(reply, 403, 'DEVELOPER_ONLY', '仅开发者可管理 API Key');
     const body = keySchema.safeParse(req.body ?? {});
     const id = uid();
     const key = generateApiKey();
@@ -198,8 +203,8 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
 
   app.delete('/api/keys/:id', (req, reply) => {
     const userId = auth(req);
-    if (!userId) return reply.code(401).send({ error: '未认证' });
-    if (!isDeveloper(userId)) return reply.code(403).send({ error: '仅开发者可管理 API Key' });
+    if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
+    if (!isDeveloper(userId)) return fail(reply, 403, 'DEVELOPER_ONLY', '仅开发者可管理 API Key');
     const { id } = req.params as { id: string };
     db.prepare('DELETE FROM api_keys WHERE id = ? AND user_id = ?').run(id, userId);
     return { deleted: true };
@@ -208,7 +213,7 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   // ---- 订阅管理 ----
   app.get('/api/subscriptions', (req, reply) => {
     const userId = auth(req);
-    if (!userId) return reply.code(401).send({ error: '未认证' });
+    if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     const rows = db.prepare('SELECT id, label, filter_json, created_at FROM subscriptions WHERE owner_id = ? ORDER BY created_at DESC').all(userId) as
       { id: string; label: string | null; filter_json: string; created_at: number }[];
     return {
@@ -218,9 +223,9 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
 
   app.post('/api/subscriptions', (req, reply) => {
     const userId = auth(req);
-    if (!userId) return reply.code(401).send({ error: '未认证' });
+    if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     const body = subSchema.safeParse(req.body ?? {});
-    if (!body.success) return reply.code(400).send({ error: '订阅规则不合法' });
+    if (!body.success) return fail(reply, 400, 'SUBSCRIPTION_INVALID', '订阅规则不合法');
     const id = uid();
     db.prepare('INSERT INTO subscriptions (id, owner_type, owner_id, label, filter_json, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(
       id, 'user', userId, body.data.label ?? null, JSON.stringify(body.data.filter), Date.now(),
@@ -230,20 +235,20 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
 
   app.put('/api/subscriptions/:id', (req, reply) => {
     const userId = auth(req);
-    if (!userId) return reply.code(401).send({ error: '未认证' });
+    if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     const { id } = req.params as { id: string };
     const body = subSchema.safeParse(req.body ?? {});
-    if (!body.success) return reply.code(400).send({ error: '订阅规则不合法' });
+    if (!body.success) return fail(reply, 400, 'SUBSCRIPTION_INVALID', '订阅规则不合法');
     const updated = db.prepare('UPDATE subscriptions SET label = ?, filter_json = ? WHERE id = ? AND owner_id = ?').run(
       body.data.label ?? null, JSON.stringify(body.data.filter), id, userId,
     );
-    if (updated.changes === 0) return reply.code(404).send({ error: '订阅不存在' });
+    if (updated.changes === 0) return fail(reply, 404, 'SUBSCRIPTION_NOT_FOUND', '订阅不存在');
     return { id, label: body.data.label ?? null, filter: body.data.filter };
   });
 
   app.delete('/api/subscriptions/:id', (req, reply) => {
     const userId = auth(req);
-    if (!userId) return reply.code(401).send({ error: '未认证' });
+    if (!userId) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     const { id } = req.params as { id: string };
     db.prepare('DELETE FROM subscriptions WHERE id = ? AND owner_id = ?').run(id, userId);
     return { deleted: true };
@@ -266,7 +271,7 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   app.get('/api/sessions/:key', (req, reply) => {
     const key = Number((req.params as { key: string }).key);
     const session = q.getSession(db, key);
-    if (!session) return reply.code(404).send({ error: 'session 不存在' });
+    if (!session) return fail(reply, 404, 'SESSION_NOT_FOUND', 'session 不存在');
     const drivers = q.listDrivers(db, session.meeting_key as number);
     return { session, drivers };
   });
@@ -284,7 +289,7 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
     const key = Number((req.params as { key: string }).key);
     const { driver_number, lap_number } = req.query as { driver_number?: string; lap_number?: string };
     const dn = Number(driver_number);
-    if (!driver_number || Number.isNaN(dn)) return reply.code(400).send({ error: '需要 driver_number' });
+    if (!driver_number || Number.isNaN(dn)) return fail(reply, 400, 'DRIVER_REQUIRED', '需要 driver_number');
     const rows = lap_number
       ? q.getLapTelemetry(db, key, dn, Number(lap_number))
       : q.getDriverTelemetry(db, key, dn);
@@ -298,7 +303,7 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
     const dn = Number(driver_number);
     const ln = Number(lap_number);
     if (!driver_number || !lap_number || Number.isNaN(dn) || Number.isNaN(ln)) {
-      return reply.code(400).send({ error: '需要 driver_number 和 lap_number' });
+      return fail(reply, 400, 'DRIVER_AND_LAP_REQUIRED', '需要 driver_number 和 lap_number');
     }
     return { location: q.getLapLocation(db, key, dn, ln) };
   });
@@ -337,11 +342,11 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   });
 
   app.post('/api/replay/start', async (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
+    if (!auth(req)) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     const body = replayStartSchema.safeParse(req.body ?? {});
-    if (!body.success) return reply.code(400).send({ error: '参数不合法' });
+    if (!body.success) return fail(reply, 400, 'REPLAY_PARAMS_INVALID', '参数不合法');
     const session = q.getSession(db, body.data.sessionKey);
-    if (!session) return reply.code(404).send({ error: 'session 不存在' });
+    if (!session) return fail(reply, 404, 'SESSION_NOT_FOUND', 'session 不存在');
     broadcast({ type: 'replay', status: 'started', sessionKey: body.data.sessionKey, speed: body.data.speed ?? 60 });
     // 异步回放，不阻塞请求
     replay
@@ -359,14 +364,14 @@ export function registerRoutes(app: FastifyInstance, ctx: AppContext): void {
   });
 
   app.post('/api/replay/stop', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
+    if (!auth(req)) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     replay.stop();
     broadcast({ type: 'replay', status: 'stopped' });
     return { stopped: true };
   });
 
   app.get('/api/replay/status', (req, reply) => {
-    if (!auth(req)) return reply.code(401).send({ error: '未认证' });
+    if (!auth(req)) return fail(reply, 401, 'AUTH_REQUIRED', '未认证');
     return { status: replay.status };
   });
 
