@@ -31,7 +31,7 @@ npm run seed -- --year 2024 --country Monaco --type Race --drivers 6   # 回填�
 npm run deploy        # = build 前端 + 启动后端，后端同时托管页面与 API
 ```
 
-打开 **http://localhost:4000** 即可（注册账号登录）。一个进程、一个地址，前端页面与 `/api`、`/ws` 都由后端提供。
+打开 **http://localhost:4000**：游客可直接浏览历史数据（圈速、遥测、赛道图、天气、事件）；注册登录后可观看实时回放、创建订阅、使用开发者 API。一个进程、一个地址，前端页面与 `/api`、`/ws` 都由后端提供。
 
 ### 方式二：前后端分离开发（热更新）
 
