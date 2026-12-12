@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { useI18n } from '../i18n';
 import { describeFilter } from '../liveSubscriptions';
 import type { Driver, EventType, Session, Subscription } from '../types';
 import { ALL_EVENT_TYPES, EVENT_TYPE_LABEL } from '../types';
 
 export function Subscriptions() {
+  const { t } = useI18n();
   const [subs, setSubs] = useState<Subscription[]>([]);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -148,7 +150,7 @@ export function Subscriptions() {
                   {subs.map((s) => (
                     <tr key={s.id}>
                       <td>{s.label || <span className="muted">未命名</span>}</td>
-                      <td className="muted">{describeFilter(s.filter)}</td>
+                      <td className="muted">{describeFilter(s.filter, t)}</td>
                       <td>
                         <button className="btn sm ghost" onClick={() => startEdit(s)}>编辑</button>
                         <button className="btn sm danger" onClick={() => remove(s.id)}>删除</button>

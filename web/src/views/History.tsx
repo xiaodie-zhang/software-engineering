@@ -12,6 +12,7 @@ import {
 import { api } from '../api';
 import { FlagIcon } from '../components/FlagIcon';
 import { LapTrackMap } from '../components/LapTrackMap';
+import { useI18n } from '../i18n';
 import type { TrackPoint } from '../trackMap';
 import type { Driver, Lap, Session } from '../types';
 import { seriesColor } from '../viz';
@@ -20,10 +21,11 @@ interface WeatherRow { ts: number; air_temperature: number; track_temperature: n
 interface RaceEventRow { ts: number; category: string; flag: string; message: string; driver_number: number | null; lap_number: number | null; }
 
 function TooltipBox({ active, payload, label, unit }: { active?: boolean; payload?: { name: string; value: number; color: string }[]; label?: number; unit?: string }) {
+  const { t } = useI18n();
   if (!active || !payload || payload.length === 0) return null;
   return (
     <div style={{ background: '#151920', border: '1px solid #333b48', borderRadius: 6, padding: '8px 11px', fontSize: 12.5 }}>
-      <div className="mono" style={{ color: '#9aa1ac', marginBottom: 4 }}>第 {label} 圈</div>
+      <div className="mono" style={{ color: '#9aa1ac', marginBottom: 4 }}>{t('history.lapTooltip', { n: label ?? '' })}</div>
       {payload.map((p) => (
         <div key={p.name} style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <span style={{ width: 8, height: 8, borderRadius: 2, background: p.color }} />
@@ -36,6 +38,7 @@ function TooltipBox({ active, payload, label, unit }: { active?: boolean; payloa
 }
 
 export function History() {
+  const { t } = useI18n();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
   const [sessionKey, setSessionKey] = useState<number | null>(null);
@@ -96,7 +99,10 @@ export function History() {
     return rows;
   }, [laps, shownDrivers]);
 
-  const weatherData = useMemo(() => weather.map((w) => ({ t: w.ts, 赛道温度: w.track_temperature, 气温: w.air_temperature })), [weather]);
+  const weatherData = useMemo(
+    () => weather.map((w) => ({ t: w.ts, track: w.track_temperature, air: w.air_temperature })),
+    [weather],
+  );
 
   useEffect(() => {
     if (!sessionKey || !lapDriver) return;
@@ -115,25 +121,32 @@ export function History() {
   }, [sessionKey, lapDriver, lapNumber]);
 
   const driverName = (dn: number) => drivers.find((d) => d.driver_number === dn)?.name_acronym ?? `#${dn}`;
+  const trackTitle = lapDriver != null
+    ? t('history.trackMapTitle', { driver: driverName(lapDriver), lap: lapNumber })
+    : t('history.trackMapTitleNoDriver', { lap: lapNumber });
 
   return (
     <>
       <header>
-        <h1>历史查询</h1>
-        <p className="sub">检索历史比赛：比较不同车手的圈速、分析单圈遥测、查看某时刻的天气与赛事事件。</p>
+        <h1>{t('history.title')}</h1>
+        <p className="sub">{t('history.subtitle')}</p>
       </header>
 
       <div className="field" style={{ maxWidth: 360, marginBottom: 18 }}>
-        <label>比赛 session</label>
+        <label>{t('history.session')}</label>
         <select value={sessionKey ?? ''} onChange={(e) => setSessionKey(Number(e.target.value))}>
-          {sessions.map((s) => <option key={s.session_key} value={s.session_key}>{s.country_name} · {s.session_name}（{s.session_key}）</option>)}
+          {sessions.map((s) => (
+            <option key={s.session_key} value={s.session_key}>
+              {t('common.sessionOption', { country: s.country_name, session: s.session_name, key: s.session_key })}
+            </option>
+          ))}
         </select>
       </div>
 
       {error && <div className="error" style={{ marginBottom: 12 }}>{error}</div>}
 
       <div className="panel" style={{ marginBottom: 16 }}>
-        <div className="panel-head">圈速对比</div>
+        <div className="panel-head">{t('history.lapCompare')}</div>
         <div className="panel-body">
           <div className="chip-row" style={{ marginBottom: 12 }}>
             {drivers.map((d) => (
@@ -150,7 +163,7 @@ export function History() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={lapCompareData} margin={{ top: 8, right: 12, bottom: 0, left: -10 }}>
                 <CartesianGrid stroke="rgba(255,255,255,0.06)" strokeDasharray="3 3" />
-                <XAxis dataKey="lap" tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: '圈数', fill: '#5f6773', fontSize: 11, position: 'insideBottomRight', dy: 10 }} />
+                <XAxis dataKey="lap" tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} label={{ value: t('history.lapAxis'), fill: '#5f6773', fontSize: 11, position: 'insideBottomRight', dy: 10 }} />
                 <YAxis tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} />
                 <Tooltip content={<TooltipBox unit="s" />} />
                 <Legend wrapperStyle={{ fontSize: 12 }} />
@@ -165,14 +178,14 @@ export function History() {
 
       <div className="grid cols-2" style={{ marginBottom: 16 }}>
         <div className="panel">
-          <div className="panel-head">单圈遥测 · Speed</div>
+          <div className="panel-head">{t('history.singleLap')}</div>
           <div className="panel-body">
             <div className="row" style={{ marginBottom: 10 }}>
               <select value={lapDriver ?? ''} onChange={(e) => setLapDriver(Number(e.target.value))} style={{ background: '#0e1116', border: '1px solid #232933', color: '#e8eaee', padding: '7px 10px', borderRadius: 4 }}>
                 {drivers.map((d) => <option key={d.driver_number} value={d.driver_number}>#{d.driver_number} {d.name_acronym}</option>)}
               </select>
               <select value={lapNumber} onChange={(e) => setLapNumber(Number(e.target.value))} style={{ background: '#0e1116', border: '1px solid #232933', color: '#e8eaee', padding: '7px 10px', borderRadius: 4 }}>
-                {Array.from({ length: maxLap }, (_, i) => i + 1).map((n) => <option key={n} value={n}>第 {n} 圈</option>)}
+                {Array.from({ length: maxLap }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{t('history.lapOption', { n })}</option>)}
               </select>
             </div>
             <div style={{ height: 220 }}>
@@ -190,7 +203,7 @@ export function History() {
         </div>
 
         <div className="panel">
-          <div className="panel-head">天气时间线 · 温度（°C）</div>
+          <div className="panel-head">{t('history.weather')}</div>
           <div className="panel-body">
             <div style={{ height: 250 }}>
               <ResponsiveContainer width="100%" height="100%">
@@ -200,8 +213,8 @@ export function History() {
                   <YAxis tick={{ fill: '#5f6773', fontSize: 11 }} axisLine={false} tickLine={false} />
                   <Tooltip />
                   <Legend wrapperStyle={{ fontSize: 12 }} />
-                  <Line type="monotone" dataKey="赛道温度" stroke="#d95926" dot={false} strokeWidth={1.6} />
-                  <Line type="monotone" dataKey="气温" stroke="#3987e5" dot={false} strokeWidth={1.6} />
+                  <Line type="monotone" dataKey="track" name={t('history.trackTemp')} stroke="#d95926" dot={false} strokeWidth={1.6} />
+                  <Line type="monotone" dataKey="air" name={t('history.airTemp')} stroke="#3987e5" dot={false} strokeWidth={1.6} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -210,16 +223,13 @@ export function History() {
       </div>
 
       <div style={{ marginBottom: 16 }}>
-        <LapTrackMap
-          points={track}
-          title={`单圈赛道图${lapDriver != null ? ` · ${driverName(lapDriver)}` : ''} 第 ${lapNumber} 圈`}
-        />
+        <LapTrackMap points={track} title={trackTitle} />
       </div>
 
       <div className="panel">
-        <div className="panel-head">赛事事件（红旗 / 安全车）</div>
+        <div className="panel-head">{t('history.events')}</div>
         <div className="panel-body" style={{ padding: '8px 16px' }}>
-          {events.length === 0 ? <span className="hint-note">暂无事件</span> : (
+          {events.length === 0 ? <span className="hint-note">{t('history.noEvents')}</span> : (
             <div className="feed" style={{ maxHeight: 320 }}>
               {events.map((e, i) => (
                 <div className="item" key={i}>
@@ -227,8 +237,8 @@ export function History() {
                   <span className="msg">
                     <FlagIcon flag={e.flag} category={e.category} />
                     {e.message}
-                    {e.driver_number != null ? ` · 车手 #${e.driver_number}` : ''}
-                    {e.lap_number != null ? ` · 第 ${e.lap_number} 圈` : ''}
+                    {e.driver_number != null ? t('history.eventDriver', { n: e.driver_number }) : ''}
+                    {e.lap_number != null ? t('history.eventLap', { n: e.lap_number }) : ''}
                   </span>
                 </div>
               ))}

@@ -10,6 +10,7 @@ import {
   YAxis,
 } from 'recharts';
 import { api, auth } from '../api';
+import { useI18n } from '../i18n';
 import { deriveDisplayDriver, describeFilter, displayDriverLabel, isFilterCompatible } from '../liveSubscriptions';
 import { LiveClient } from '../ws';
 import type { RaceEvent, Session, Subscription, SubscriptionFilter } from '../types';
@@ -63,6 +64,7 @@ function ChartTooltip({ active, payload, label }: { active?: boolean; payload?: 
 }
 
 export function Live() {
+  const { t } = useI18n();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [selectedSession, setSelectedSession] = useState<number | null>(null);
   const [speed, setSpeed] = useState(60);
@@ -82,10 +84,12 @@ export function Live() {
   const subsRef = useRef<Subscription[]>([]);
   const activeSubsRef = useRef<ActiveSub[]>([]);
   const pendingRef = useRef<Set<string>>(new Set());
+  const tRef = useRef(t);
   const [, setTick] = useState(0);
 
   useEffect(() => { subsRef.current = subs; }, [subs]);
   useEffect(() => { activeSubsRef.current = activeSubs; }, [activeSubs]);
+  useEffect(() => { tRef.current = t; }, [t]);
 
   // 拉取 sessions
   useEffect(() => {
@@ -195,14 +199,21 @@ export function Live() {
         break;
       case 'race_control': {
         const d = ev.data;
-        pushFeed(`红旗/赛事事件：${d.message ?? d.flag}`, 'race_control');
+        pushFeed(tRef.current('live.feedRaceControl', { msg: String(d.message ?? d.flag ?? '') }), 'race_control');
         break;
       }
       case 'lap':
-        pushFeed(`车手 #${ev.driverNumber} 完成第 ${ev.data.lapNumber} 圈 · ${ev.data.lapDuration}s`, 'lap');
+        pushFeed(
+          tRef.current('live.feedLap', {
+            n: ev.driverNumber ?? '',
+            lap: ev.data.lapNumber ?? '',
+            duration: ev.data.lapDuration ?? '',
+          }),
+          'lap',
+        );
         break;
       case 'pit':
-        pushFeed(`车手 #${ev.driverNumber} 进站 · 用时 ${ev.data.duration}s`, 'pit');
+        pushFeed(tRef.current('live.feedPit', { n: ev.driverNumber ?? '', duration: ev.data.duration ?? '' }), 'pit');
         break;
     }
   }
@@ -240,19 +251,19 @@ export function Live() {
     try {
       await api('/replay/start', { method: 'POST', body: JSON.stringify({ sessionKey: selectedSession, speed }) });
     } catch (e) {
-      setError(e instanceof Error ? e.message : '启动回放失败');
+      setError(e instanceof Error ? e.message : t('live.startFailed'));
     }
   }
   async function stopReplay() {
     try {
       await api('/replay/stop', { method: 'POST' });
     } catch (e) {
-      setError(e instanceof Error ? e.message : '停止回放失败');
+      setError(e instanceof Error ? e.message : t('live.stopFailed'));
     }
   }
 
   const displayDriver = deriveDisplayDriver(activeSubs.map((s) => s.filter));
-  const driverLabel = displayDriverLabel(activeSubs.map((s) => s.filter));
+  const driverLabel = displayDriverLabel(activeSubs.map((s) => s.filter), t);
   const data = [...bufRef.current];
   const viewData = displayDriver == null ? data : data.filter((p) => p.driverNumber === displayDriver);
   const latest = viewData[viewData.length - 1];
@@ -260,17 +271,17 @@ export function Live() {
   return (
     <>
       <header>
-        <h1>实时看板</h1>
-        <p className="sub">回放一场已入库的历史比赛，数据像直播一样流入。你只会收到订阅范围内的数据。</p>
+        <h1>{t('live.title')}</h1>
+        <p className="sub">{t('live.subtitle')}</p>
       </header>
 
       <div className="grid" style={{ marginBottom: 16 }}>
         <div className="panel">
-          <div className="panel-head"><span className={`dot ${replay.running ? 'live' : ''}`} />回放控制</div>
+          <div className="panel-head"><span className={`dot ${replay.running ? 'live' : ''}`} />{t('live.replayControl')}</div>
           <div className="panel-body">
             <div className="row" style={{ alignItems: 'flex-end' }}>
               <div className="field" style={{ flex: 1, marginBottom: 0, minWidth: 220 }}>
-                <label>比赛 session</label>
+                <label>{t('live.session')}</label>
                 <select value={selectedSession ?? ''} onChange={(e) => {
                   setSelectedSession(Number(e.target.value));
                   clientRef.current?.clear();
@@ -284,35 +295,35 @@ export function Live() {
                 }}>
                   {sessions.map((s) => (
                     <option key={s.session_key} value={s.session_key}>
-                      {s.country_name} · {s.session_name}（{s.session_key}）
+                      {t('common.sessionOption', { country: s.country_name, session: s.session_name, key: s.session_key })}
                     </option>
                   ))}
                 </select>
               </div>
               <div className="field" style={{ marginBottom: 0, width: 120 }}>
-                <label>回放倍速</label>
+                <label>{t('live.speed')}</label>
                 <select value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
                   {[10, 30, 60, 120, 300].map((s) => <option key={s} value={s}>{s}×</option>)}
                 </select>
               </div>
               {replay.running ? (
-                <button className="btn danger" onClick={stopReplay}>停止</button>
+                <button className="btn danger" onClick={stopReplay}>{t('live.stop')}</button>
               ) : (
-                <button className="btn primary" onClick={startReplay} disabled={!selectedSession}>开始回放</button>
+                <button className="btn primary" onClick={startReplay} disabled={!selectedSession}>{t('live.start')}</button>
               )}
-              <span className="hint-note">已推送 {replay.emitted} 条事件</span>
+              <span className="hint-note">{t('live.emitted', { n: replay.emitted })}</span>
             </div>
           </div>
         </div>
 
         <div className="panel">
-          <div className="panel-head"><span className="dot" />订阅（只收你订的数据）</div>
+          <div className="panel-head"><span className="dot" />{t('live.subscriptions')}</div>
           <div className="panel-body">
             {subs.length === 0 ? (
-              <div className="hint-note">还没有订阅规则，先去「订阅管理」创建一条，再回来激活。</div>
+              <div className="hint-note">{t('live.noSubscriptions')}</div>
             ) : (
               <table className="data">
-                <thead><tr><th>操作</th><th>名称</th><th>规则</th></tr></thead>
+                <thead><tr><th>{t('live.colAction')}</th><th>{t('live.colName')}</th><th>{t('live.colRule')}</th></tr></thead>
                 <tbody>
                   {subs.map((s) => {
                     const compatible = isFilterCompatible(s.filter, selectedSession);
@@ -326,14 +337,14 @@ export function Live() {
                             disabled={!compatible || !selectedSession || pending}
                             onClick={() => toggleSubscription(s)}
                           >
-                            {active ? '停用' : '激活'}
+                            {active ? t('live.deactivate') : t('live.activate')}
                           </button>
                         </td>
-                        <td>{s.label || <span className="muted">未命名</span>}</td>
+                        <td>{s.label || <span className="muted">{t('live.unnamed')}</span>}</td>
                         <td className="muted">
-                          {describeFilter(s.filter)}
+                          {describeFilter(s.filter, t)}
                           {!compatible && (
-                            <div className="hint-note">限定 session {s.filter.sessionKey}，与当前回放不符</div>
+                            <div className="hint-note">{t('live.sessionMismatch', { n: s.filter.sessionKey ?? '' })}</div>
                           )}
                         </td>
                       </tr>
@@ -344,11 +355,11 @@ export function Live() {
             )}
             <div className="chip-row" style={{ marginTop: 14 }}>
               {activeSubs.length === 0 ? (
-                <span className="hint-note">还没有激活的订阅</span>
+                <span className="hint-note">{t('live.noActive')}</span>
               ) : (
                 activeSubs.map((a) => (
                   <span key={a.wsId} className="chip on">
-                    {a.label || describeFilter(a.filter)}
+                    {a.label || describeFilter(a.filter, t)}
                     <button onClick={() => deactivate(a.wsId)}>×</button>
                   </span>
                 ))
@@ -370,7 +381,7 @@ export function Live() {
 
       <div className="grid cols-2" style={{ marginBottom: 16 }}>
         <div className="panel">
-          <div className="panel-head">速度 Speed（km/h）{driverLabel ? ` · ${driverLabel}` : ''}</div>
+          <div className="panel-head">{t('live.speedChart')}{driverLabel ? ` · ${driverLabel}` : ''}</div>
           <div className="panel-body" style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={viewData} margin={{ top: 8, right: 10, bottom: 0, left: -18 }}>
@@ -384,7 +395,7 @@ export function Live() {
           </div>
         </div>
         <div className="panel">
-          <div className="panel-head">油门 / 刹车（%）{driverLabel ? ` · ${driverLabel}` : ''}</div>
+          <div className="panel-head">{t('live.throttleBrakeChart')}{driverLabel ? ` · ${driverLabel}` : ''}</div>
           <div className="panel-body" style={{ height: 220 }}>
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={viewData} margin={{ top: 8, right: 10, bottom: 0, left: -18 }}>
@@ -403,29 +414,29 @@ export function Live() {
 
       <div className="grid cols-3">
         <div className="panel">
-          <div className="panel-head">天气</div>
+          <div className="panel-head">{t('live.weather')}</div>
           <div className="panel-body">
             {weather ? (
               <div>
-                <div className="kv"><span className="k">气温</span><span className="v">{weather.airTemperature} °C</span></div>
-                <div className="kv"><span className="k">赛道温度</span><span className="v">{weather.trackTemperature} °C</span></div>
-                <div className="kv"><span className="k">湿度</span><span className="v">{weather.humidity} %</span></div>
-                <div className="kv"><span className="k">风速</span><span className="v">{weather.wind} m/s</span></div>
-                <div className="kv"><span className="k">降雨</span><span className="v">{weather.rainfall} mm</span></div>
+                <div className="kv"><span className="k">{t('live.airTemp')}</span><span className="v">{weather.airTemperature} °C</span></div>
+                <div className="kv"><span className="k">{t('live.trackTemp')}</span><span className="v">{weather.trackTemperature} °C</span></div>
+                <div className="kv"><span className="k">{t('live.humidity')}</span><span className="v">{weather.humidity} %</span></div>
+                <div className="kv"><span className="k">{t('live.wind')}</span><span className="v">{weather.wind} m/s</span></div>
+                <div className="kv"><span className="k">{t('live.rain')}</span><span className="v">{weather.rainfall} mm</span></div>
               </div>
             ) : (
-              <span className="hint-note">等待天气数据…</span>
+              <span className="hint-note">{t('live.waitingWeather')}</span>
             )}
           </div>
         </div>
         <div className="panel">
-          <div className="panel-head">当前排名</div>
+          <div className="panel-head">{t('live.positions')}</div>
           <div className="panel-body">
             {positions.size === 0 ? (
-              <span className="hint-note">等待排名数据…</span>
+              <span className="hint-note">{t('live.waitingPositions')}</span>
             ) : (
               <table className="data">
-                <thead><tr><th>#</th><th className="num">车手</th></tr></thead>
+                <thead><tr><th>#</th><th className="num">{t('live.driver')}</th></tr></thead>
                 <tbody>
                   {[...positions.entries()].sort((a, b) => a[1] - b[1]).slice(0, 8).map(([dn, pos]) => (
                     <tr key={dn}><td className="num">{pos}</td><td className="num">#{dn}</td></tr>
@@ -436,9 +447,9 @@ export function Live() {
           </div>
         </div>
         <div className="panel">
-          <div className="panel-head">事件流</div>
+          <div className="panel-head">{t('live.feed')}</div>
           <div className="panel-body" style={{ padding: '8px 16px' }}>
-            {feed.length === 0 ? <span className="hint-note">等待事件…</span> : (
+            {feed.length === 0 ? <span className="hint-note">{t('live.waitingEvents')}</span> : (
               <div className="feed">
                 {feed.map((f) => (
                   <div className="item" key={f.id}>

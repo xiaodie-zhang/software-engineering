@@ -1,14 +1,17 @@
+import type { MessageKey } from './i18n/messages';
+import type { TFunction } from './i18n/store';
 import type { SubscriptionFilter } from './types';
-import { EVENT_TYPE_LABEL } from './types';
 
-export function describeFilter(filter: SubscriptionFilter): string {
+export function describeFilter(filter: SubscriptionFilter, t: TFunction): string {
   const types =
     filter.eventTypes.length > 0
-      ? filter.eventTypes.map((t) => EVENT_TYPE_LABEL[t]).join('、')
-      : '全部类型';
+      ? filter.eventTypes
+          .map((type) => t(`eventType.${type}` as MessageKey))
+          .join(t('common.listSeparator'))
+      : t('common.allTypes');
   const parts = [types];
-  if (filter.driverNumber != null) parts.push(`车手 #${filter.driverNumber}`);
-  if (filter.sessionKey != null) parts.push(`session ${filter.sessionKey}`);
+  if (filter.driverNumber != null) parts.push(t('common.driverNumber', { n: filter.driverNumber }));
+  if (filter.sessionKey != null) parts.push(t('common.session', { n: filter.sessionKey }));
   return parts.join(' · ');
 }
 
@@ -25,8 +28,8 @@ export function deriveDisplayDriver(filters: SubscriptionFilter[]): number | nul
   return null;
 }
 
-export function displayDriverLabel(filters: SubscriptionFilter[]): string | null {
+export function displayDriverLabel(filters: SubscriptionFilter[], t: TFunction): string | null {
   const driver = deriveDisplayDriver(filters);
-  if (driver != null) return `车手 #${driver}`;
-  return filters.some((filter) => filter.eventTypes.includes('telemetry')) ? '全部车手' : null;
+  if (driver != null) return t('live.driverLabel', { n: driver });
+  return filters.some((filter) => filter.eventTypes.includes('telemetry')) ? t('live.allDrivers') : null;
 }

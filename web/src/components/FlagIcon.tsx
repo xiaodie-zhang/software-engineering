@@ -1,10 +1,14 @@
+import { useI18n } from '../i18n';
 import { flagVisual } from '../raceFlags';
 
 export function FlagIcon({ flag, category }: { flag: string | null; category: string | null }) {
+  const { t } = useI18n();
   const v = flagVisual(flag, category);
+  const label = v.labelKey ? t(v.labelKey) : category?.trim() || t('flag.event');
+
   return (
-    <svg className="flag-icon" viewBox="0 0 16 16" width={14} height={14} role="img" aria-label={v.label}>
-      <title>{v.label}</title>
+    <svg className="flag-icon" viewBox="0 0 16 16" width={14} height={14} role="img" aria-label={label}>
+      <title>{label}</title>
       <path d="M3 1.5v13" stroke="#9aa1ac" strokeWidth="1.4" strokeLinecap="round" />
       {v.kind === 'checkered' ? (
         <>
