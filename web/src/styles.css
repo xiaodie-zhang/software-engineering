@@ -23,6 +23,68 @@
 
   --radius: 6px;
   --radius-sm: 4px;
+
+  color-scheme: dark;
+  --chart-grid: rgba(255, 255, 255, 0.06);
+  --chart-axis: #5f6773;
+  --glass-bg: linear-gradient(150deg, rgba(26, 33, 46, 0.62), rgba(8, 11, 17, 0.55));
+  --glass-border: rgba(255, 255, 255, 0.16);
+  --glass-input-bg: rgba(255, 255, 255, 0.06);
+  --glass-input-border: rgba(255, 255, 255, 0.16);
+  --glass-text: #fff;
+  --glass-muted: rgba(232, 234, 238, 0.66);
+  --glass-hint: rgba(232, 234, 238, 0.46);
+  --glass-placeholder: rgba(232, 234, 238, 0.34);
+  --glass-chip-bg: rgba(255, 255, 255, 0.05);
+  --glass-chip-border: rgba(255, 255, 255, 0.15);
+  --glass-link: #8cc8ff;
+  --glass-autofill: rgba(20, 26, 36, 0.92);
+  --auth-image: url('/login-hero.jpg');
+  --auth-scrim-x: linear-gradient(100deg, rgba(5, 8, 12, 0.18) 0%, rgba(5, 8, 12, 0.1) 38%, rgba(5, 8, 12, 0.72) 70%, rgba(5, 8, 12, 0.9) 100%);
+  --auth-scrim-y: linear-gradient(180deg, rgba(5, 8, 12, 0.5) 0%, rgba(5, 8, 12, 0.05) 32%, rgba(5, 8, 12, 0.72) 100%);
+  --auth-position: center 45%;
+  --auth-scrim-mobile: linear-gradient(180deg, rgba(5, 8, 12, 0.45) 0%, rgba(5, 8, 12, 0.78) 100%);
+  --auth-position-mobile: 58% 35%;
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #eef1f5;
+  --bg-elevated: #f6f8fb;
+  --bg-panel: #ffffff;
+  --bg-inset: #f1f4f8;
+  --border: #dbe1e9;
+  --border-strong: #b8c2cf;
+  --text: #141a22;
+  --text-dim: #556071;
+  --text-faint: #7b8695;
+  --red: #e10600;
+  --red-bright: #c90000;
+  --green: #0a7f36;
+  --purple: #6f2bc4;
+  --amber: #946200;
+  --blue: #0b63c5;
+  --cyan: #0b7285;
+  --chart-grid: rgba(20, 26, 34, 0.09);
+  --chart-axis: #7b8695;
+  --glass-bg: linear-gradient(150deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0.62));
+  --glass-border: rgba(255, 255, 255, 0.55);
+  --glass-input-bg: rgba(255, 255, 255, 0.6);
+  --glass-input-border: rgba(20, 26, 34, 0.16);
+  --glass-text: #141a22;
+  --glass-muted: #556071;
+  --glass-hint: #7b8695;
+  --glass-placeholder: #7b8695;
+  --glass-chip-bg: rgba(255, 255, 255, 0.42);
+  --glass-chip-border: rgba(20, 26, 34, 0.16);
+  --glass-link: #0b63c5;
+  --glass-autofill: rgba(255, 255, 255, 0.92);
+  --auth-image: url('/login-hero-day.jpg');
+  --auth-scrim-x: linear-gradient(100deg, rgba(255, 255, 255, 0) 0%, rgba(255, 255, 255, 0.04) 38%, rgba(255, 255, 255, 0.62) 70%, rgba(255, 255, 255, 0.85) 100%);
+  --auth-scrim-y: linear-gradient(180deg, rgba(255, 255, 255, 0.25) 0%, rgba(255, 255, 255, 0) 32%, rgba(255, 255, 255, 0.55) 100%);
+  --auth-position: center 55%;
+  --auth-scrim-mobile: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.78) 100%);
+  --auth-position-mobile: 58% 45%;
 }
 
 /* ============ Reset / base ============ */
@@ -148,6 +210,10 @@ input, select, textarea { font-family: inherit; }
 }
 .field input:focus, .field select:focus { border-color: var(--red); outline: none; }
 .field .hint { font-size: 12px; color: var(--text-faint); }
+.select {
+  background: var(--bg-inset); border: 1px solid var(--border);
+  color: var(--text); padding: 7px 10px; border-radius: var(--radius-sm);
+}
 .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; }
 
 /* ============ Tables ============ */
@@ -290,6 +356,18 @@ table.data tr:hover td { background: var(--bg-elevated); }
 /* ============ Misc ============ */
 .muted { color: var(--text-dim); }
 .mono { font-family: var(--mono); }
+.chart-tooltip {
+  background: var(--bg-panel); border: 1px solid var(--border-strong);
+  border-radius: var(--radius); padding: 8px 11px; font-size: 12.5px; color: var(--text);
+}
+.chart-tooltip-label {
+  font-family: var(--mono); color: var(--text-dim); margin-bottom: 4px;
+}
+.track-label { fill: var(--chart-axis); font-size: 12px; }
+.recharts-cartesian-grid line { stroke: var(--chart-grid); }
+.recharts-cartesian-axis-tick text { fill: var(--chart-axis); }
+.recharts-label { fill: var(--chart-axis); }
+.recharts-legend-item-text { color: var(--text-dim) !important; }
 .error { color: var(--red-bright); font-size: 13px; }
 .hint-note { color: var(--text-faint); font-size: 12.5px; }
 
